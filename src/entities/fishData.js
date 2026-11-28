@@ -1,6 +1,6 @@
 import { BEHAVIOR_STATES } from '../ai/behaviorStates.js';
 import { deriveFishStats } from '../config/fishConfig.js';
-import { FISH_RULES, GROWTH_STAGES } from '../config/constants.js';
+import { FISH_RULES, GROWTH_STAGES, SPECIES } from '../config/constants.js';
 
 function randomFloat(min, max) {
   return min + Math.random() * (max - min);
@@ -50,6 +50,13 @@ export function createFishData({ id, species, x, y }) {
         targetId: null,
         targetLastPosition: null,
       },
+      school: species === SPECIES.MOJARRITA
+        ? {
+            active: false,
+            joinProgress: 0,
+            companionIds: [],
+          }
+        : null,
       chase: {
         active: false,
         timer: 0,

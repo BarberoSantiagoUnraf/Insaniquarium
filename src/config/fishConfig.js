@@ -36,6 +36,14 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
   // Pendiente de definición: relación Instinct (2-8) -> probabilidad de activar evasión.
   // null significa que no hay regla acordada; no se inventa fórmula.
   EVASION_INSTINCT_CHANCE: null,
+  SCHOOL: Object.freeze({
+    cohesionDistance: 110,
+    separationMargin: 6,
+    cohesionWeight: 1,
+    separationWeight: 2.2,
+    inertiaWeight: 0.6,
+    joinDuration: 900,
+  }),
 });
 
 export const GROWTH_STAGE_ORDER = Object.freeze([
@@ -150,6 +158,7 @@ function createSpeciesConfig(species) {
       cooldown: species === SPECIES.DIENTUDO ? 3000 : species === SPECIES.SURUBI ? 3500 : null,
     },
     evadeDuration: PROVISIONAL_FISH_VALUES.EVASION_DURATION_BASE[species],
+    school: species === SPECIES.MOJARRITA ? { ...PROVISIONAL_FISH_VALUES.SCHOOL } : null,
     maxChaseDuration: null,
     comfortDuration: null,
     surrenderDuration: null,
@@ -204,6 +213,12 @@ export function deriveFishStats(species, scale, growthStage) {
     boostDuration: FISH_DERIVATION.scaledValue(config.boost.duration, scale),
     boostCooldown: FISH_DERIVATION.scaledValue(config.boost.cooldown, scale),
     evadeDuration: FISH_DERIVATION.scaledValue(config.evadeDuration, scale),
+    school: config.school
+      ? {
+          ...config.school,
+          cohesionDistance: FISH_DERIVATION.scaledValue(config.school.cohesionDistance, scale),
+        }
+      : null,
     chaseSpeed: FISH_DERIVATION.boostedSpeed(
       config.habitualSpeed,
       config.chase?.speedMultiplier ?? null,

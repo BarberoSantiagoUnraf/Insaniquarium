@@ -103,14 +103,19 @@ export default class MovementController {
     return base;
   }
 
-  updateRoam(entry, delta) {
+  updateRoam(entry, delta, desiredHeading = null) {
     const config = FISH_CONFIG[entry.fish.persistent.species];
     const directionChangeInterval = config?.directionChangeInterval ?? 2000;
 
-    entry.directionElapsed += delta;
-    if (entry.directionElapsed >= directionChangeInterval) {
-      this.setRandomHeading(entry);
+    if (desiredHeading && isFiniteNumber(desiredHeading.x) && isFiniteNumber(desiredHeading.y)) {
+      entry.targetHeading = { x: desiredHeading.x, y: desiredHeading.y };
       entry.directionElapsed = 0;
+    } else {
+      entry.directionElapsed += delta;
+      if (entry.directionElapsed >= directionChangeInterval) {
+        this.setRandomHeading(entry);
+        entry.directionElapsed = 0;
+      }
     }
 
     this.updateHeading(entry, delta);

@@ -1,9 +1,17 @@
 ﻿import { BEHAVIOR_STATES } from './behaviorStates.js';
 import { VISION_CATEGORIES } from './visionTypes.js';
 import { PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
+import { SPECIES } from '../config/constants.js';
 
 function isValidNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function normalizeVector(x, y) {
+  if (!isValidNumber(x) || !isValidNumber(y)) return null;
+  const length = Math.hypot(x, y);
+  if (length < 0.001) return null;
+  return { x: x / length, y: y / length };
 }
 
 function isPositiveNumber(value) {
@@ -192,7 +200,7 @@ export default class FishAIController {
       }
 
       if (state === BEHAVIOR_STATES.ROAM) {
-        this.movementController.updateRoam(entry, delta);
+        this.movementController.updateRoam(entry, delta, this.getSchoolHeading(fish, fishes, entry, delta));
       }
     }
   }
@@ -418,6 +426,111 @@ export default class FishAIController {
     }
   }
 
+  canSchool(fish) {
+    return fish?.persistent?.species === SPECIES.MOJARRITA && Boolean(fish.stats?.school);
+  }
+
+  clearSchool(fish) {
+    const school = fish?.transient?.school;
+    if (!school) return;
+    school.active = false;
+    school.joinProgress = 0;
+    school.companionIds = [];
+  }
+
+  getVisibleCompanions(fish, fishes) {
+    const contacts = fish?.transient?.vision?.contacts;
+    if (!contacts) return [];
+    const companions = [];
+    for (const contact of contacts.values()) {
+      if (contact.type !== 'fish' || !contact.visible || contact.category !== VISION_CATEGORIES.COMPANION) continue;
+      const position = contact.position;
+      if (!position || !isValidNumber(position.x) || !isValidNumber(position.y)) continue;
+      const other = fishes.find((candidate) => candidate.persistent.id === contact.id
+        && candidate.persistent.species === fish.persistent.species);
+      if (!other || other === fish) continue;
+      companions.push({ id: contact.id, position, fish: other });
+    }
+    return companions;
+  }
+
+  getSchoolHeading(fish, fishes, entry, delta) {
+    const school = fish.transient.school;
+    const config = fish.stats?.school;
+    if (!school || !this.canSchool(fish) || !config) return null;
+
+    const companions = this.getVisibleCompanions(fish, fishes);
+    if (companions.length === 0) {
+      this.clearSchool(fish);
+      return null;
+    }
+
+    school.active = true;
+    school.companionIds = companions.map((companion) => companion.id);
+    const joinDuration = isPositiveNumber(config.joinDuration) ? config.joinDuration : 0;
+    school.joinProgress = Math.min(
+      joinDuration,
+      (isValidNumber(school.joinProgress) ? school.joinProgress : 0) + delta,
+    );
+    const blend = joinDuration > 0 ? school.joinProgress / joinDuration : 1;
+
+    const selfPosition = this.getPhysicalPosition(fish);
+    if (!selfPosition) return null;
+
+    let centerX = 0;
+    let centerY = 0;
+    for (const companion of companions) {
+      centerX += companion.position.x;
+      centerY += companion.position.y;
+    }
+    centerX /= companions.length;
+    centerY /= companions.length;
+
+    const centerDistance = Math.hypot(centerX - selfPosition.x, centerY - selfPosition.y);
+    const cohesionDistance = isPositiveNumber(config.cohesionDistance) ? config.cohesionDistance : 0;
+    const cohesionStrength = cohesionDistance > 0 ? Math.min(1, centerDistance / cohesionDistance) : 0;
+    const cohesion = normalizeVector(centerX - selfPosition.x, centerY - selfPosition.y);
+
+    const selfRadius = this.getFishRadius(fish);
+    let separationX = 0;
+    let separationY = 0;
+    for (const companion of companions) {
+      const companionRadius = this.getFishRadius(companion.fish);
+      if (selfRadius === null || companionRadius === null) continue;
+      const margin = isValidNumber(config.separationMargin) ? Math.max(0, config.separationMargin) : 0;
+      const minDistance = selfRadius + companionRadius + margin;
+      const dx = selfPosition.x - companion.position.x;
+      const dy = selfPosition.y - companion.position.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= minDistance) continue;
+      const strength = (minDistance - distance) / minDistance;
+      const away = distance > 0.001
+        ? { x: dx / distance, y: dy / distance }
+        : { x: Math.random() - 0.5, y: Math.random() - 0.5 };
+      separationX += away.x * strength;
+      separationY += away.y * strength;
+    }
+
+    const separation = normalizeVector(separationX, separationY);
+    const cohesionWeight = isValidNumber(config.cohesionWeight) ? config.cohesionWeight : 0;
+    const separationWeight = isValidNumber(config.separationWeight) ? config.separationWeight : 0;
+    const inertiaWeight = isValidNumber(config.inertiaWeight) ? config.inertiaWeight : 0;
+    const heading = entry.heading;
+    const desired = normalizeVector(
+      (cohesion ? cohesion.x * cohesionWeight * cohesionStrength : 0)
+        + (separation ? separation.x * separationWeight : 0)
+        + heading.x * inertiaWeight,
+      (cohesion ? cohesion.y * cohesionWeight * cohesionStrength : 0)
+        + (separation ? separation.y * separationWeight : 0)
+        + heading.y * inertiaWeight,
+    );
+    if (!desired) return null;
+    return normalizeVector(
+      heading.x * (1 - blend) + desired.x * blend,
+      heading.y * (1 - blend) + desired.y * blend,
+    );
+  }
+
   getSeekFoodTargetPosition(fish) {
     const target = getFoodTarget(fish);
     const feeding = fish.transient.feeding;
@@ -509,6 +622,7 @@ export default class FishAIController {
     this.clearChase(fish);
     this.clearPreyTarget(fish);
     this.clearFeedingTarget(fish);
+    this.clearSchool(fish);
     fish.transient.behaviorState = BEHAVIOR_STATES.EVADE;
     evasion.active = true;
     evasion.timer = 0;

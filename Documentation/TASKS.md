@@ -1316,3 +1316,98 @@ Actualizar la documentación de tareas y changelog siguiendo el formato existent
 No realizar commit ni push sin autorización explícita. Al finalizar, informar archivos modificados, validaciones realizadas y posibles limitaciones. Detenerse y esperar revisión.
 
 - [x] Corrección puntual Instrucción 08: la captura usa posiciones físicas actuales de depredador y presa; la recuperación visual queda limitada al seguimiento de CHARGE.
+
+# Instrucción incremental 09 — Comportamiento de cardumen de las mojarritas
+
+## Objetivo
+
+Implementar el comportamiento colectivo de las mojarritas para que busquen mantenerse cerca de otras mojarritas, evitando superponerse y reaccionando ante la presencia de depredadores.
+
+La implementación debe integrarse con la arquitectura actual de IA, reutilizando los sistemas y mecanismos existentes.
+
+## 1. Búsqueda de compañeros
+
+- Las mojarritas deben identificar a otras mojarritas mediante la información disponible en `VisionSystem`.
+- La búsqueda debe considerar únicamente individuos de la misma especie.
+- Si detectan otras mojarritas, deben intentar mantenerse cerca de ellas.
+- El movimiento debe ser gradual y natural, sin teletransportes ni cambios bruscos de dirección.
+- No deben superponerse físicamente con otros integrantes del cardumen.
+
+## 2. Mantenimiento del cardumen
+
+- Cada mojarrita debe ajustar su movimiento según la posición de las otras mojarritas visibles.
+- Debe procurar mantener una distancia de agrupamiento, evitando tanto alejarse excesivamente como ocupar la misma posición que otro individuo.
+- El comportamiento debe permitir que el cardumen se desplace naturalmente por el acuario.
+- No debe exigir una formación geométrica fija ni una posición central obligatoria.
+
+## 3. Reacción ante depredadores
+
+- Si una mojarrita detecta un depredador, debe prevalecer el comportamiento `EVADE`.
+- La dirección inicial de escape debe orientarse en sentido contrario a la posición del depredador.
+- La evasión debe utilizar el sistema existente, respetando sus prioridades, duración y configuración.
+- Una vez finalizada la evasión, la mojarrita podrá recuperar el comportamiento de cardumen si todavía detecta compañeros.
+
+## 4. Ausencia de compañeros
+
+Si una mojarrita no detecta otras mojarritas:
+
+- No debe permanecer inmóvil esperando encontrar compañeros.
+- Debe continuar utilizando su movimiento habitual (`ROAM`) hasta detectar otra mojarrita.
+- Al detectar compañeros, debe incorporarse gradualmente al comportamiento de cardumen.
+
+No implementar todavía `COMFORT` ni `SURRENDER`. Esos estados requieren definiciones independientes.
+
+## 5. Integración con la arquitectura
+
+- Mantener la responsabilidad de cada sistema existente.
+- Reutilizar `VisionSystem` para obtener información de compañeros y amenazas.
+- Reutilizar `MovementController` para ejecutar los desplazamientos.
+- Respetar las prioridades actuales de los estados.
+- Evitar introducir un controlador monolítico o duplicar lógica de movimiento.
+- El comportamiento debe aplicarse exclusivamente a las mojarritas.
+- No modificar `APPROACH_PREY`, `CHASE`, `CHARGE`, `SEEK_FOOD`, `HungerSystem` ni `FeedingSystem`.
+
+## 6. Configuración
+
+Los parámetros necesarios para controlar el agrupamiento deben estar centralizados en la configuración de la especie, siguiendo el sistema de configuración existente.
+
+No introducir valores dispersos en el código. Si se necesitan distancias o parámetros nuevos, utilizar valores iniciales razonables y documentarlos para su posterior ajuste.
+
+No modificar los valores de velocidad habitual ni los parámetros de visión ya establecidos.
+
+## 7. Validación
+
+Verificar los siguientes escenarios:
+
+1. Una mojarrita detecta otra y comienza a aproximarse gradualmente.
+2. Varias mojarritas mantienen un agrupamiento sin superponerse.
+3. El cardumen puede desplazarse por el acuario sin formar una agrupación rígida.
+4. Una mojarrita aislada continúa con `ROAM`.
+5. Una mojarrita aislada detecta otra y se incorpora al cardumen.
+6. Una mojarrita detecta un depredador y prioriza `EVADE`.
+7. Al terminar la evasión, puede recuperar el comportamiento de cardumen.
+8. Las demás especies conservan sus comportamientos anteriores.
+
+## 8. Restricciones
+
+- No implementar comportamientos nuevos para dientudos o surubíes.
+- No modificar las reglas de alimentación ni depredación.
+- No introducir nuevas prioridades de IA.
+- No implementar `COMFORT` ni `SURRENDER`.
+- No alterar sistemas ajenos al alcance de esta tarea.
+
+## 9. Entrega
+
+Al finalizar:
+
+- Informar los archivos modificados.
+- Explicar brevemente cómo se integra el comportamiento con la arquitectura existente.
+- Documentar los parámetros nuevos y sus valores iniciales.
+- Ejecutar `npm run build`.
+- Realizar pruebas de los escenarios indicados y comunicar sus resultados reales.
+- Actualizar `CHANGELOG.md` y `TASKS.md` siguiendo el formato existente.
+
+No realizar commit ni push. Esperar la revisión antes de continuar.
+
+- [x] Instrucción incremental 09 (cardumen de mojarritas): integrado como rumbo deseado dentro de `ROAM`, usando contactos `COMPANION` de VisionSystem, separación por radios físicos, incorporación gradual y reintegro tras `EVADE`; sin nueva prioridad ni cambios en caza, alimentación u otras especies.
+- Parámetros provisionales en `PROVISIONAL_FISH_VALUES.SCHOOL` (solo mojarrita): `cohesionDistance` 110, `separationMargin` 6, `cohesionWeight` 1, `separationWeight` 2.2, `inertiaWeight` 0.6 y `joinDuration` 900 ms. `cohesionDistance` escala con `scale`; los demás no. Pendientes de ajuste visual.
