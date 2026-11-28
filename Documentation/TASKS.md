@@ -1634,3 +1634,79 @@ Entregar un resumen de archivos modificados, decisiones técnicas, pruebas ejecu
 - Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
 - Sin commit ni push.
 
+# Corrección de Instrucción 10 – Estado COMFORT
+
+Corregir los siguientes problemas detectados en el commit `79b7c47c76ccd628a11b911ac6707ffc0189f4ea`.
+
+No reestructurar el sistema de IA ni modificar comportamientos que ya funcionan correctamente.
+
+## 1. Preferencias de descanso no obligatorias
+
+Revisar `FishAIController.isComfortPlaceAcceptable()` y `shouldStartComfort()`.
+
+Las preferencias de cada especie deben influir en la elección de una ubicación cómoda, pero nunca impedir indefinidamente que un pez descanse.
+
+Corregir estos casos:
+
+- **Mojarrita:** la proximidad a otras mojarritas debe favorecer el descanso, pero no debe exigir la presencia de compañeras visibles. Una mojarrita sola también debe poder descansar.
+- **Surubí:** mantener la preferencia por zonas de sombra preparada para una futura integración. No inventar zonas de sombra ni exigirlas mientras no existan.
+- **Dientudo:** mantener la preferencia por zonas profundas como orientación, pero evitar que el límite de profundidad sea un requisito absoluto para descansar.
+
+Si las preferencias no están disponibles o no pueden evaluarse, permitir el descanso en la ubicación actual.
+
+No implementar movimiento adicional para alcanzar posiciones ideales. No introducir nuevos sistemas de sombras, escondites o navegación.
+
+## 2. Oscilación de orientación durante el reposo
+
+En `MovementController.updateComfort()` agregar pequeñas oscilaciones de orientación además de las oscilaciones de posición existentes.
+
+Requisitos:
+- Utilizar un movimiento suave, periódico y acotado.
+- Evitar giros bruscos o rotaciones excesivas.
+- No modificar la dirección de movimiento habitual ni producir desplazamiento adicional.
+- Mantener el comportamiento independiente para cada pez.
+- Utilizar parámetros configurables y coherentes con la configuración actual de COMFORT.
+- Evitar que la orientación acumule deriva al finalizar el reposo.
+
+Revisar cómo se representa actualmente la orientación de los peces y modificar la propiedad correcta. No asumir que rotar el objeto visual es equivalente a modificar el rumbo interno del `MovementController`.
+
+## 3. Restricciones
+
+No modificar:
+- Duraciones ni probabilidades de los ciclos ya implementados.
+- Prioridades de los estados.
+- Sistemas de hambre, alimentación, visión o caza.
+- Comportamiento de evasión.
+- Comportamiento de cardumen, salvo que sea indispensable para corregir una regresión causada por estos cambios.
+- Configuraciones de otras conductas.
+
+No implementar `SURRENDER`.
+
+## 4. Verificación
+
+Agregar o ajustar pruebas para comprobar:
+
+1. Una mojarrita sola puede entrar en reposo.
+2. Una mojarrita acompañada puede descansar sin exigir una distancia exacta.
+3. El surubí puede descansar aunque no existan zonas de sombra.
+4. El dientudo puede descansar fuera de su zona preferida.
+5. Las preferencias siguen influyendo cuando hay información disponible.
+6. Las oscilaciones de posición continúan siendo pequeñas y acotadas.
+7. La orientación oscila suavemente durante el reposo.
+8. Al abandonar COMFORT, no queda una rotación acumulada ni un rumbo alterado indebidamente.
+9. El hambre y EVADE siguen interrumpiendo COMFORT correctamente.
+10. No hay regresiones en ROAM, cardumen, persecución ni CHARGE.
+
+Actualizar `CURRENT_STATE.md` y `CHANGELOG.md`.
+
+Entregar un resumen de los archivos modificados, las pruebas ejecutadas y sus resultados.
+
+No realizar commit ni push. No ampliar el alcance.
+
+## Compleción
+
+- Preferencias de descanso convertidas en influencia acotada por `preferencePatience`, sin requisitos absolutos ni movimiento adicional.
+- Oscilación de orientación visual agregada bajo `ORIENTATION_OSCILLATION`, sin alterar facing ni rumbos internos, con reset al salir de `COMFORT`.
+- Verificación: 10/10 comprobaciones, regresiones 23/23 y 16/16, separación sin superposiciones ni salidas del acuario y build correcto.
+- Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
+- Sin commit ni push.

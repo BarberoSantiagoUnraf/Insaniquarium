@@ -57,6 +57,8 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     }),
     DURATION_VARIANCE: Object.freeze({ min: 0.7, max: 1.3 }),
     OSCILLATION: Object.freeze({ amplitude: 2.5, period: 1800 }),
+    ORIENTATION_OSCILLATION: Object.freeze({ amplitude: 0.08, period: 2400 }),
+    PREFERENCE_PATIENCE: 0.4,
     PREFERENCE: Object.freeze({
       [SPECIES.MOJARRITA]: Object.freeze({
         companionCount: 1,
@@ -188,6 +190,8 @@ function createSpeciesConfig(species) {
       restDuration: PROVISIONAL_FISH_VALUES.COMFORT.REST_DURATION[species],
       durationVariance: { ...PROVISIONAL_FISH_VALUES.COMFORT.DURATION_VARIANCE },
       oscillation: { ...PROVISIONAL_FISH_VALUES.COMFORT.OSCILLATION },
+      orientationOscillation: { ...PROVISIONAL_FISH_VALUES.COMFORT.ORIENTATION_OSCILLATION },
+      preferencePatience: PROVISIONAL_FISH_VALUES.COMFORT.PREFERENCE_PATIENCE,
       preference: { ...PROVISIONAL_FISH_VALUES.COMFORT.PREFERENCE[species] },
     },
     surrenderDuration: null,
@@ -271,6 +275,8 @@ export function deriveFishStats(species, scale, growthStage) {
             amplitude: FISH_DERIVATION.scaledValue(config.comfort.oscillation.amplitude, scale),
             period: config.comfort.oscillation.period,
           },
+          orientationOscillation: { ...config.comfort.orientationOscillation },
+          preferencePatience: config.comfort.preferencePatience,
           preference: { ...config.comfort.preference },
         }
       : null,

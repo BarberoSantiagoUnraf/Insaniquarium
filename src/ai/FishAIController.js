@@ -456,33 +456,48 @@ export default class FishAIController {
     return true;
   }
 
-  isComfortPlaceAcceptable(fish, fishes, bounds) {
+  getComfortPreferenceScore(fish, bounds) {
     const preference = fish.stats?.comfort?.preference;
+    if (!preference) return null;
     const shape = fish.references?.shape;
-    if (!preference || !shape) return false;
 
     if (fish.persistent.species === SPECIES.MOJARRITA) {
       const contacts = fish.transient.vision?.contacts;
-      if (!contacts || !isPositiveNumber(preference.companionCount)) return false;
+      if (!contacts || !isPositiveNumber(preference.companionCount) || !isPositiveNumber(preference.companionDistance)) {
+        return null;
+      }
       let companions = 0;
       for (const contact of contacts.values()) {
         if (!contact.visible || contact.category !== VISION_CATEGORIES.COMPANION) continue;
         if (!isValidNumber(contact.distance) || contact.distance > preference.companionDistance) continue;
         companions += 1;
       }
-      return companions >= preference.companionCount;
+      return companions >= preference.companionCount ? 1 : 0;
     }
 
     if (fish.persistent.species === SPECIES.SURUBI) {
-      return preference.shadeZones === null;
+      return preference.shadeZones === null ? 1 : null;
     }
 
     if (fish.persistent.species === SPECIES.DIENTUDO) {
-      if (!isValidNumber(preference.depthRatio) || !bounds) return true;
-      return shape.y >= bounds.y + bounds.height * preference.depthRatio;
+      if (!isValidNumber(preference.depthRatio) || !bounds || !shape) return null;
+      return shape.y >= bounds.y + bounds.height * preference.depthRatio ? 1 : 0;
     }
 
-    return false;
+    return null;
+  }
+
+  isComfortPlaceAcceptable(fish, fishes, bounds) {
+    const score = this.getComfortPreferenceScore(fish, bounds);
+    if (score === null || score >= 1) return true;
+
+    const patience = fish.stats?.comfort?.preferencePatience;
+    if (!isValidNumber(patience) || patience >= 1) return true;
+    if (patience <= 0) return true;
+
+    const comfort = fish.transient.comfort;
+    if (!isPositiveNumber(comfort.phaseDuration)) return true;
+    return comfort.phaseElapsed >= comfort.phaseDuration * patience;
   }
 
   shouldStartComfort(fish, fishes, delta) {
@@ -493,6 +508,7 @@ export default class FishAIController {
   }
 
   startComfort(fish) {
+    this.movementController.resetComfortOrientation(fish);
     fish.transient.behaviorState = BEHAVIOR_STATES.COMFORT;
     fish.transient.isSeekingFood = false;
     fish.transient.comfort.interrupted = false;
@@ -501,6 +517,7 @@ export default class FishAIController {
 
   endComfort(fish) {
     const comfort = fish.transient.comfort;
+    this.movementController.resetComfortOrientation(fish);
     comfort.anchor = null;
     comfort.interrupted = false;
     comfort.phase = COMFORT_PHASES.ACTIVITY;
@@ -517,6 +534,7 @@ export default class FishAIController {
   suspendComfort(fish) {
     const comfort = fish.transient.comfort;
     if (!comfort) return;
+    this.movementController.resetComfortOrientation(fish);
     comfort.anchor = null;
     if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
       comfort.interrupted = true;
