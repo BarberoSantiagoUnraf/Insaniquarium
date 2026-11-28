@@ -1411,3 +1411,67 @@ No realizar commit ni push. Esperar la revisión antes de continuar.
 
 - [x] Instrucción incremental 09 (cardumen de mojarritas): integrado como rumbo deseado dentro de `ROAM`, usando contactos `COMPANION` de VisionSystem, separación por radios físicos, incorporación gradual y reintegro tras `EVADE`; sin nueva prioridad ni cambios en caza, alimentación u otras especies.
 - Parámetros provisionales en `PROVISIONAL_FISH_VALUES.SCHOOL` (solo mojarrita): `cohesionDistance` 110, `separationMargin` 6, `cohesionWeight` 1, `separationWeight` 2.2, `inertiaWeight` 0.6 y `joinDuration` 900 ms. `cohesionDistance` escala con `scale`; los demás no. Pendientes de ajuste visual.
+
+# Corrección puntual — Instrucción 09: Validación de separación del cardumen
+
+## Objetivo
+
+Completar la validación del comportamiento de cardumen implementado en la Instrucción 09, asegurando que la separación entre mojarritas funcione durante el movimiento real y no solamente en el cálculo del rumbo deseado.
+
+## 1. Validación de separación física
+
+Revisar `FishAIController.getSchoolHeading()`.
+
+Actualmente, la separación funciona como una fuerza de dirección. Esto no garantiza por sí solo que dos peces no lleguen a superponerse durante su desplazamiento.
+
+Comprobar mediante una simulación de varios pasos de actualización:
+
+- Dos mojarritas que se aproximan.
+- Dos mojarritas que comienzan superpuestas.
+- Varias mojarritas agrupándose y desplazándose simultáneamente.
+- Mojarritas con escalas diferentes.
+
+La distancia entre centros debe respetar la suma de los radios efectivos de los peces.
+
+Si se detectan superposiciones, corregir únicamente el cálculo de separación del cardumen, conservando el movimiento gradual y sin introducir un sistema general de colisiones.
+
+No modificar la velocidad habitual ni los parámetros de otras especies.
+
+## 2. Documentación
+
+Actualizar `Documentation/CURRENT_STATE.md` para reflejar:
+
+- Implementación del comportamiento de cardumen exclusivo de las mojarritas.
+- Cohesión, separación e incorporación gradual.
+- Reutilización de los contactos COMPANION de VisionSystem.
+- Prioridad de EVADE y recuperación del cardumen.
+- Parámetros provisionales pendientes de ajuste visual.
+
+Mantener el formato y el contenido existente.
+
+## 3. Restricciones
+
+- No modificar la arquitectura general de IA.
+- No introducir nuevas prioridades.
+- No modificar CHASE, CHARGE, APPROACH_PREY, SEEK_FOOD, EVADE, hambre ni alimentación.
+- No modificar el comportamiento de dientudos ni surubíes.
+- No cambiar los valores provisionales sin una justificación técnica.
+- No realizar refactorizaciones ajenas a esta corrección.
+
+## 4. Validación y entrega
+
+- Ejecutar `npm run build`.
+- Ejecutar una prueba de movimiento real con varios pasos de actualización y varias mojarritas.
+- Registrar las distancias mínimas observadas entre centros y los radios efectivos correspondientes.
+- Verificar que EVADE siga teniendo prioridad.
+- Actualizar `CURRENT_STATE.md`.
+- Informar los archivos modificados y los resultados reales.
+
+No afirmar que no existen superposiciones si la prueba no lo demuestra.
+
+No realizar commit ni push. Detenerse y esperar revisión.
+
+- [x] Corrección puntual Instrucción 09: la separación del cardumen corrige la penetración desde posiciones físicas actuales con `separationCorrection` 0.5, conservando el rumbo gradual; sin colisiones generales ni cambios en otras especies.
+- Resultados de simulación (distancia mínima menos suma de radios, tras estabilizar): aproximación 4.02 px, superpuestas 5.79 px, grupo 4.23 px y escalas 0.7/1.3 5.52 px. En los casos inicialmente superpuestos hubo solapamiento en el primer paso (-15.00 px y -1.93 px) y se resolvió en el siguiente; no se afirma ausencia de superposición en ese primer paso.
+- `EVADE` verificado: estado `evade` y cardumen inactivo ante amenaza; al finalizar puede reanudarse si hay compañeros visibles (verificación instrucción 09).
+

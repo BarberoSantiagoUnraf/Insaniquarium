@@ -454,6 +454,32 @@ export default class FishAIController {
     return companions;
   }
 
+  applySchoolSeparation(fish, companions, entry, config) {
+    const shape = fish.references?.shape;
+    const selfRadius = this.getFishRadius(fish);
+    const correction = isValidNumber(config.separationCorrection)
+      ? Math.min(1, Math.max(0, config.separationCorrection))
+      : 0;
+    if (!shape || selfRadius === null || correction <= 0) return;
+
+    const margin = isValidNumber(config.separationMargin) ? Math.max(0, config.separationMargin) : 0;
+    for (const companion of companions) {
+      const companionPosition = this.getPhysicalPosition(companion.fish) ?? companion.position;
+      const companionRadius = this.getFishRadius(companion.fish);
+      if (!companionPosition || companionRadius === null) continue;
+      const minDistance = selfRadius + companionRadius + margin;
+      const dx = shape.x - companionPosition.x;
+      const dy = shape.y - companionPosition.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= minDistance) continue;
+      const overlap = minDistance - distance;
+      const angle = distance > 0.001 ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+      shape.x += Math.cos(angle) * overlap * correction;
+      shape.y += Math.sin(angle) * overlap * correction;
+    }
+    this.movementController.syncFish(entry);
+  }
+
   getSchoolHeading(fish, fishes, entry, delta) {
     const school = fish.transient.school;
     const config = fish.stats?.school;
@@ -474,6 +500,7 @@ export default class FishAIController {
     );
     const blend = joinDuration > 0 ? school.joinProgress / joinDuration : 1;
 
+    this.applySchoolSeparation(fish, companions, entry, config);
     const selfPosition = this.getPhysicalPosition(fish);
     if (!selfPosition) return null;
 

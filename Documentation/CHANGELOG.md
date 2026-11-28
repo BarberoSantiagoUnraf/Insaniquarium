@@ -128,3 +128,9 @@ pm run build OK; checks Node para inactividad con null, activación con config v
 - MovementController: updateRoam acepta un rumbo deseado opcional y conserva el giro suave existente; sin rumbo deseado mantiene el comportamiento anterior.
 - VisionSystem: sin cambios; reutiliza sus contactos COMPANION ya clasificados por especie.
 - Validación: cmd /c npm run build OK (advertencia de chunk >500 kB por Phaser); script Node ad-hoc 23/23 comprobaciones OK (aproximación gradual, agrupamiento sin superposición, desplazamiento no rígido, aislada en ROAM, incorporación de nueva compañera, prioridad de EVADE con escape opuesto al depredador, reintegro tras evasión y otras especies sin cardumen). Regresión instrucción 08: 16/16 OK.
+
+## 2026-11-28 - Corrección puntual Instrucción 09: Validación de separación del cardumen
+- FishAIController: agrega applySchoolSeparation dentro de getSchoolHeading. Antes del cálculo del rumbo, corrige la posición propia usando las posiciones físicas actuales de los compañeros visibles y la suma de radios efectivos más separationMargin; la corrección es parcial por paso para evitar saltos. El rumbo de cohesión/separación y la incorporación gradual se mantienen.
+- fishConfig: agrega separationCorrection 0.5 a PROVISIONAL_FISH_VALUES.SCHOOL con justificación de gradualidad; el resto de parámetros no cambia.
+- CURRENT_STATE: documenta cardumen, parámetros provisionales y verificación de separación.
+- Validación: cmd /c npm run build OK (advertencia de chunk >500 kB por Phaser). Simulación de movimiento real con 180-220 pasos: distancia mínima menos suma de radios tras estabilizar 4.02 px (aproximación), 5.79 px (dos superpuestas), 4.23 px (grupo de cinco) y 5.52 px (escalas 0.7/1.3); los casos inicialmente superpuestos presentaron -15.00 px y -1.93 px en el primer paso y se resolvieron en el segundo. EVADE sigue prioritario y desactiva el cardumen. Regresiones: instrucción 09 23/23 e instrucción 08 16/16.
