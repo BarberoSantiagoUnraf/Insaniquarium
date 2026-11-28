@@ -17,7 +17,7 @@
 - Registro de todos los peces en EntityManager, incluido el surubí inicial.
 - Configuración independiente para mojarrita, surubí y dientudo, con parámetros no definidos en 
 ull y valores provisionales identificados.
-- Cuatro estadios de crecimiento representados: larva, juvenil, adulto y viejo; los pesos base de los tres últimos permanecen provisionales y no hay lógica de crecimiento.
+- Cuatro estadios de crecimiento representados: larva, juvenil, adulto y viejo; los pesos base de larva son provisionales y los de los otros tres estadios permanecen en `null` pendientes de definición.
 - Cálculo centralizado de parámetros derivados desde la configuración y la escala individual.
 - Representación de los ocho estados de comportamiento con prioridad máxima para la evasión.
 - Mapa de responsabilidades y dependencias de los sistemas de IA; FishAIController, MovementController y VisionSystem implementados para ROAM/percepción.
@@ -31,7 +31,10 @@ ull y valores provisionales identificados.
 - La rendición usa `transient.surrender` con actividad, temporizador, duración, amenaza asociada y ancla; su temporizador avanza aunque la amenaza deje de verse. Al finalizar vuelve a `EVADE` si hay una amenaza visible y a `ROAM` si no la hay, sin consumir al pez automáticamente.
 - `MovementController.updateSurrender()` mantiene al pez prácticamente inmóvil con oscilaciones acotadas de posición y rotación visual, sin deriva acumulada, sin modificar `heading`, `targetHeading` ni `transient.orientation`, y respetando los límites del acuario. Al salir se reinician rotación y ancla.
 - Parámetros provisionales de `PROVISIONAL_FISH_VALUES.SURRENDER`: resistencia en `EVADE` 1600 ms (mojarrita), 1900 ms (dientudo) y 2200 ms (surubí); duración 3000/3500/4000 ms; oscilación posicional 1.5 px / 2200 ms y oscilación visual 0.05 rad / 2800 ms. Los tiempos son independientes de la escala y la amplitud posicional se deriva con la escala individual.
-- Escala individual aplicada al tamaño visual de los peces.
+- Escala individual aplicada al tamaño visual de los peces. La escala de peces y alimento base se genera una sola vez con dos decimales en `0.70-1.30` y permanece constante durante la evolución.
+- Crecimiento implementado con `GrowthSystem`: `persistent.growthProgress` acumula el peso efectivo ingerido, no el peso corporal. El alimento base aporta el 100 % y las presas el 50 % de su peso efectivo; una ingesta puede provocar una sola evolución, sin conservar excedentes.
+- Peso corporal y umbral derivados del peso base de la etapa y la escala individual (`stats.effectiveWeight` y `stats.growthThreshold`). Al evolucionar se aplica de inmediato la dieta de la nueva etapa; `OLD` es definitivo y deja de acumular progreso.
+- `createFoodData()` genera los datos del alimento base con su escala individual y expone su peso efectivo. `FeedingSystem` y `FishAIController` registran el aporte solo después de consumir o eliminar la entidad correctamente.
 - Billetera inicial de 100 monedas con costos fijos: alimento 2, mojarrita 5 y surubí 20.
 - Contador de monedas actualizado en el HUD después de cada compra.
 - Saldo nunca negativo: una compra sin fondos no se ejecuta.
@@ -49,6 +52,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras la corrección de COMFORT: cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 - Verificación SURRENDER por script Node: 16/16 comprobaciones; tiempos por especie, independencia de escala, activación tras resistencia con amenaza visible, no activación sin amenaza, duración fija aunque la amenaza desaparezca, retorno a `EVADE`/`ROAM`, misma amenaza ignorada durante rendición, amenaza distinta que interrumpe, oscilaciones acotadas sin deriva, rotación reiniciada, captura compatible por contacto físico y rechazo de depredador incompatible.
 - Regresiones ejecutadas tras SURRENDER: COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
+- Verificación de crecimiento por script Node: 18/18 comprobaciones; escala de dos decimales en peces y alimento, escala constante al evolucionar, pesos efectivos por especie/etapa, aportes del 100 % y 50 %, progreso sin alterar el peso corporal, umbral por escala, evolución inmediata con reinicio y descarte de excedente, dieta aplicada por la nueva etapa, `OLD` sin progreso, consumo fallido sin registro, captura única de presa y configuración `null` sin errores.
+- Regresiones ejecutadas tras crecimiento: datos de peces y etapas correctos, SURRENDER 16/16 con detección/evasión, COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 
 ## Pendiente
 
@@ -56,7 +61,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Implementar guardado real cuando exista el formato de partida.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.
-- Implementar crecimiento y balance usando la percepción; ajustar parámetros provisionales de hambre/chase/charge/evasión.
+- Definir los pesos base definitivos por especie y etapa y el peso base del alimento; hoy solo larva usa el valor provisional `1` y el resto permanece en `null`, por lo que el crecimiento se detiene tras la primera evolución.
+- Ajustar el balance del crecimiento y los parámetros provisionales de hambre/chase/charge/evasión tras pruebas de percepción.
 - Ajustar visualmente los parámetros provisionales de SURRENDER.
 - Definir valores definitivos de confort y conectar escondites/sombras reales cuando existan; la interrupción por hambre depende de configurar `HungerSystem`, hoy pendiente.
 - Ajustar visualmente los parámetros provisionales de confort.

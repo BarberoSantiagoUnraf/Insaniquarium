@@ -1835,3 +1835,233 @@ Informar archivos modificados, parámetros provisionales, pruebas ejecutadas y l
 - Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
 - Sin commit ni push.
 
+# Instrucción incremental 12 — Implementar sistema de crecimiento
+
+## Objetivo
+
+Implementar el crecimiento individual de los peces mediante la acumulación del peso efectivo de las entidades consumidas.
+
+Antes de modificar código, leer:
+- `Documentation/CURRENT_STATE.md`
+- `Documentation/ARCHITECTURE.md`
+- `src/config/constants.js`
+- `src/config/fishConfig.js`
+- `src/entities/fishData.js`
+- `src/entities/EntityManager.js`
+- `src/systems/FeedingSystem.js`
+- `src/systems/HungerSystem.js`
+- `src/ai/FishAIController.js`
+- `src/scenes/GameScene.js`
+
+Inspeccionar también el flujo actual de creación, consumo y eliminación de alimento y peces.
+
+## 1. Reglas funcionales obligatorias
+
+### Etapas
+
+Mantener el orden existente:
+
+`LARV → JUVENILE → ADULT → OLD`
+
+No cambiar los identificadores internos actuales ni las reglas de dieta.
+
+### Escala individual
+
+- Cada pez recibe una escala aleatoria entre `0.70` y `1.30`.
+- Cada alimento base también recibe una escala aleatoria dentro del mismo rango.
+- La generación debe tener dos decimales.
+- La escala se determina al crear la entidad y permanece constante durante toda su existencia.
+- No volver a generar ni modificar la escala durante una evolución.
+
+Modificar la generación actual de escala de los peces, que hoy utiliza precisión continua.
+
+### Peso efectivo
+
+Para peces y alimento base:
+
+`pesoEfectivo = pesoBase × escalaIndividual`
+
+- Cada especie debe tener pesos base configurables para cada etapa.
+- El alimento base debe tener un peso base configurable.
+- El peso efectivo de un pez representa su peso corporal durante la etapa actual.
+- El peso corporal permanece constante durante toda la etapa.
+- Solo cambia cuando el pez evoluciona, aplicando el peso base de la nueva etapa y su escala original.
+
+### Progreso de crecimiento
+
+Utilizar `persistent.growthProgress`, que ya existe en `fishData.js`.
+
+Esta variable almacena exclusivamente el peso efectivo de alimento ingerido, no el peso corporal del pez.
+
+Aportes:
+- Alimento base: suma el `100%` de su peso efectivo.
+- Presa consumida: suma el `50%` de su peso efectivo.
+
+Ejemplo de presa:
+- Peso base: 100 g.
+- Escala de la presa: 0.85.
+- Peso efectivo: 85 g.
+- Aporte al crecimiento del depredador: 42.5 g.
+
+La presa desaparece completamente al ser consumida, como ocurre actualmente.
+
+No sumar el peso de la presa al peso corporal del depredador.
+
+### Requisito para evolucionar
+
+El umbral de crecimiento corresponde al peso base configurado para la etapa actual, multiplicado por la escala individual del pez.
+
+Ejemplo:
+- Umbral base de la etapa: 100 g.
+- Escala del pez: 0.85.
+- Requisito efectivo: 85 g de alimento ingerido.
+
+Al alcanzar o superar el umbral:
+1. Cambiar inmediatamente a la etapa siguiente.
+2. Actualizar el peso corporal efectivo según el peso base de la nueva etapa y la misma escala.
+3. Reiniciar `persistent.growthProgress` a cero.
+4. Descartar cualquier excedente de alimento acumulado.
+5. Aplicar inmediatamente las reglas de dieta correspondientes a la nueva etapa.
+
+No conservar excedentes ni permitir que una misma ingesta provoque varias evoluciones consecutivas.
+
+La etapa `OLD` es definitiva: el pez permanece en ella y deja de acumular progreso de crecimiento.
+
+## 2. Integración con el consumo existente
+
+Implementar una responsabilidad centralizada para registrar el alimento ingerido y evaluar la evolución. Preferir un `GrowthSystem` independiente, integrado con los sistemas existentes.
+
+### Alimento base
+
+Integrar el registro en el flujo exitoso de `FeedingSystem.tryConsume()`.
+
+Solo registrar crecimiento cuando el alimento haya sido validado y consumido realmente. No registrar alimento si falla la recuperación de hambre o no se puede completar el consumo.
+
+### Depredación
+
+Integrar el registro en `FishAIController.tryConsumePrey()`.
+
+Utilizar el objeto de presa real recuperado desde `EntityManager`, antes de eliminarlo, para obtener su peso efectivo.
+
+Solo registrar el aporte después de confirmar que la presa fue eliminada correctamente.
+
+El aporte será el 50% de su peso efectivo.
+
+No alterar:
+- Selección de presas.
+- Compatibilidad de dietas.
+- Percepción y recuperación visual.
+- Secuencia `APPROACH_PREY → CHASE → CHARGE`.
+- Requisitos de contacto físico para consumir.
+- Recuperación de hambre actual.
+- Comportamientos de EVADE, SURRENDER, COMFORT y cardumen.
+
+### Hambre
+
+Mantener hambre y crecimiento como estadísticas independientes.
+
+No derivar la recuperación de hambre del peso ingerido ni modificar las fórmulas actuales de `HungerSystem`.
+
+## 3. Configuración
+
+Centralizar los pesos base en `fishConfig.js`:
+
+- Peso base por especie y etapa.
+- Peso base del alimento base.
+- Fórmulas de peso efectivo y umbral de crecimiento.
+
+No compartir una única tabla de pesos entre especies: cada especie debe poder tener valores propios para las cuatro etapas.
+
+**Importante:** los valores definitivos de peso todavía no están definidos. No inventar valores ni umbrales.
+
+Conservar los valores existentes únicamente cuando estén identificados como provisionales y sean compatibles con la nueva estructura. Para valores sin definición, utilizar `null` y manejar la ausencia de configuración de forma segura:
+- No producir `NaN` ni valores inválidos.
+- No evolucionar si el umbral no está configurado.
+- No registrar aportes nutricionales si el peso efectivo de la entidad consumida no puede calcularse válidamente.
+- Mantener funcionando el resto del juego.
+
+La configuración debe permitir incorporar los valores definitivos posteriormente sin reescribir los sistemas.
+
+## 4. Datos y arquitectura
+
+- Mantener la escala y el progreso en datos persistentes del pez.
+- Evitar duplicar peso efectivo o umbrales como datos mutables si pueden obtenerse mediante `fish.stats`.
+- Extender `deriveFishStats()` para exponer los valores efectivos necesarios.
+- El sistema de crecimiento debe recibir el peso ingerido como dato calculado por la entidad consumida, no volver a calcularlo mediante fórmulas duplicadas.
+- Mantener responsabilidades separadas: `FeedingSystem` valida y consume alimento; `FishAIController` coordina la depredación; `GrowthSystem` registra progreso y gestiona evolución.
+- El alimento base debe almacenar su escala individual y permitir calcular su peso efectivo.
+- No introducir persistencia de partida ni modificar el guardado actual.
+
+No inventar una fórmula para modificar el tamaño visual del sprite al evolucionar. Mantener el comportamiento visual existente hasta que se definan las dimensiones por etapa.
+
+## 5. Pruebas requeridas
+
+Realizar verificaciones específicas para:
+
+1. Generación de escalas de peces con dos decimales y dentro de los límites.
+2. Generación de escalas de alimento base con dos decimales y dentro de los límites.
+3. Escala constante después de evolucionar.
+4. Cálculo correcto del peso efectivo de peces.
+5. Cálculo correcto del peso efectivo del alimento base.
+6. Alimento base aporta el 100% de su peso efectivo.
+7. Presa aporta el 50% de su peso efectivo.
+8. El peso corporal no cambia durante una misma etapa.
+9. El umbral de crecimiento considera la escala del consumidor.
+10. Evolución inmediata al alcanzar el umbral.
+11. Reinicio del progreso a cero y descarte del excedente.
+12. Aplicación inmediata de la dieta de la nueva etapa.
+13. La etapa OLD no acumula progreso ni vuelve a evolucionar.
+14. Consumos fallidos no generan progreso.
+15. Una presa no genera progreso duplicado ni puede consumirse dos veces.
+16. Configuración `null` no genera errores ni evoluciones incorrectas.
+
+Ejecutar regresiones de alimentación, caza, captura, visión, cardumen, COMFORT, EVADE y SURRENDER.
+
+Ejecutar `npm run build`.
+
+Si no existen pruebas automatizadas formales para estos sistemas, utilizar verificaciones reproducibles mediante scripts Node sin incorporar dependencias de testing innecesarias.
+
+## 6. Documentación
+
+Actualizar:
+- `Documentation/CURRENT_STATE.md`
+- `Documentation/ARCHITECTURE.md`
+- `Documentation/CHANGELOG.md`
+- `Documentation/TASKS.md`
+
+Documentar las reglas implementadas, las configuraciones todavía pendientes y las pruebas realmente ejecutadas.
+
+## Restricciones
+
+- No modificar reglas de dieta ni compatibilidad de depredación.
+- No modificar comportamientos ya aprobados.
+- No inventar valores nutricionales ni pesos base.
+- No implementar nuevas mecánicas de hambre.
+- No implementar guardado de progreso.
+- No cambiar la economía ni el HUD.
+- No realizar commit ni push.
+
+## Entrega
+
+Al finalizar, informar:
+1. Archivos modificados.
+2. Arquitectura y flujo de crecimiento implementados.
+3. Valores configurados y valores pendientes.
+4. Pruebas ejecutadas y resultados.
+5. Resultado de `npm run build`.
+6. Problemas encontrados o limitaciones pendientes.
+
+Detenerse al terminar la implementación y esperar revisión.
+
+## Estado final
+
+- Implementación completada sin commit ni push.
+- Archivos modificados: `src/config/fishConfig.js`, `src/entities/fishData.js`, `src/systems/FeedingSystem.js`, `src/ai/FishAIController.js`, `src/ai/systemRoles.js`, `src/scenes/GameScene.js`, `Documentation/CURRENT_STATE.md`, `Documentation/ARCHITECTURE.md`, `Documentation/CHANGELOG.md` y `Documentation/TASKS.md`.
+- Archivos creados: `src/entities/foodData.js` y `src/systems/GrowthSystem.js`.
+- Arquitectura: `GrowthSystem` centraliza `growthProgress` y la evolución; `FeedingSystem` y `FishAIController` solo registran aportes después de consumir/eliminar la entidad; `GameScene` conecta el sistema con alimentación, IA y dependencias.
+- Flujo: alimento base y presas exponen peso efectivo; el pez acumula el 100 % o el 50 % según origen; al alcanzar `growthThreshold` cambia de etapa, actualiza peso corporal por configuración y escala, reinicia progreso, descarta excedente y aplica la dieta de la nueva etapa.
+- Valores configurados: escala `0.70-1.30` con dos decimales, ratios `FOOD: 1` y `PREY: 0.5`, pesos base de larva `1` por especie como valor provisional heredado.
+- Valores pendientes: `BASE_FOOD_WEIGHT`, pesos base de `JUVENILE`, `ADULT` y `OLD`, y balance de crecimiento; permanecen en `null` para no inventar valores.
+- Pruebas: script Node de crecimiento 18/18; datos/etapas OK; SURRENDER 16/16; COMFORT 10/10; cardumen 23/23; separación sin solapamientos ni salidas del acuario; captura/CHARGE 16/16.
+- Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
+- Limitación pendiente: sin pesos base definitivos, el crecimiento se detiene tras la primera evolución; no se modifica hambre, economía, HUD ni guardado.

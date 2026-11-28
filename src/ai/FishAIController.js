@@ -1,6 +1,6 @@
 ﻿import { BEHAVIOR_STATES } from './behaviorStates.js';
 import { VISION_CATEGORIES } from './visionTypes.js';
-import { PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
+import { GROWTH_INTAKE_RATIO, PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
 import { SPECIES } from '../config/constants.js';
 
 function isValidNumber(value) {
@@ -90,11 +90,12 @@ function getPreyTarget(fish, allFishes) {
 }
 
 export default class FishAIController {
-  constructor({ movementController, hungerSystem, feedingSystem, entityManager } = {}) {
+  constructor({ movementController, hungerSystem, feedingSystem, entityManager, growthSystem = null } = {}) {
     this.movementController = movementController;
     this.hungerSystem = hungerSystem;
     this.feedingSystem = feedingSystem;
     this.entityManager = entityManager;
+    this.growthSystem = growthSystem;
   }
 
   update(delta, bounds, { foods = [], fishes = [] } = {}) {
@@ -1109,9 +1110,11 @@ export default class FishAIController {
     const preyRadius = this.getFishRadius(target);
     if (predatorRadius === null || preyRadius === null) return false;
     if (distance > predatorRadius + preyRadius) return false;
+    const ingestedWeight = target.stats?.effectiveWeight;
     const removed = this.entityManager.removeFish(targetId);
     if (!removed) return false;
     this.movementController.unregisterFish(targetId);
+    this.growthSystem?.registerIntake(fish, ingestedWeight, GROWTH_INTAKE_RATIO.PREY);
     if (this.hungerSystem?.isConfigured(fish)) {
       this.hungerSystem.recover(fish);
     }

@@ -1,8 +1,9 @@
-﻿import { canConsumeBaseFood } from '../config/fishConfig.js';
+﻿import { canConsumeBaseFood, GROWTH_INTAKE_RATIO } from '../config/fishConfig.js';
 
 export default class FeedingSystem {
-  constructor({ distance = 18 } = {}) {
+  constructor({ distance = 18, growthSystem = null } = {}) {
     this.distance = distance;
+    this.growthSystem = growthSystem;
   }
 
   findConsumableTarget(fish) {
@@ -42,10 +43,12 @@ export default class FeedingSystem {
       return { consumed: false, reason: 'hunger-recover-failed' };
     }
 
+    const ingestedWeight = foods[foodIndex].stats?.effectiveWeight;
     const [food] = foods.splice(foodIndex, 1);
     food.shape?.destroy();
     fish.transient.feeding.targetId = null;
     fish.transient.feeding.targetLastPosition = null;
-    return { consumed: true, food };
+    this.growthSystem?.registerIntake(fish, ingestedWeight, GROWTH_INTAKE_RATIO.FOOD);
+    return { consumed: true, food, ingestedWeight };
   }
 }

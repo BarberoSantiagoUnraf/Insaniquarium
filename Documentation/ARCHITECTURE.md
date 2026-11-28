@@ -16,10 +16,12 @@
 - `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo y seleccionado.
 - `src/systems/Wallet.js`: saldo, validación de costo y notificaciones.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
+- `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido y evolución por etapas.
 - `src/services/saveService.js`: punto de extensión para guardado.
 - `src/config/constants.js`: constantes de escenas, texturas, herramientas, economía y reglas de peces.
-- `src/config/fishConfig.js`: configuración por especie y fórmulas centralizadas de parámetros derivados.
+- `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
+- `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
 - `src/entities/EntityManager.js`: registro, ids únicos, consulta y eliminación segura de peces activos.
 - `src/ai/FishAIController.js`: coordina comportamiento individual; hoy ejecuta ROAM delegando en movimiento.
 - `src/ai/VisionSystem.js`: percepción visual, clasificación de contactos y recuperación visual.
@@ -47,9 +49,13 @@
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.
 - La velocidad habitual y de Boost se derivan inversamente proporcionales a la escala individual.
 - Los parámetros no definidos quedan en `null` y los valores necesarios para inicializar están agrupados en `PROVISIONAL_FISH_VALUES`.
-- Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores provisionales, sin lógica de crecimiento.
+- Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores provisionales, sin pesos definitivos para los tres posteriores a larva.
 - La evasión tiene la prioridad más alta entre los estados de comportamiento.
-- La escala individual se aplica al `displaySize`; HUD y economía no se modificaron.
+- La escala individual se genera con dos decimales en `0.70-1.30`, se crea una sola vez por entidad y no se regenera al evolucionar; también se aplica al `displaySize`, sin tocar HUD ni economía.
+- `GrowthSystem` acumula peso efectivo ingerido en `persistent.growthProgress`; el peso corporal y el umbral se derivan de `baseWeightByStage[growthStage] * scale` y se exponen como `stats.effectiveWeight` y `stats.growthThreshold`.
+- El registro de crecimiento ocurre después del consumo confirmado: `FeedingSystem` usa el peso efectivo del alimento base y `FishAIController` toma el peso de la presa real antes de eliminarla mediante `EntityManager`. Los aportes son 100 % y 50 % respectivamente.
+- Una ingesta puede provocar una sola evolución: se cambia la etapa, se reinicia el progreso a cero y se descarta el excedente. `OLD` no acumula progreso. Las dietas se derivan de la etapa actual, por lo que se aplican de inmediato al evolucionar.
+- No se duplican valores derivados en el pez: `effectiveWeight` y `growthThreshold` se calculan desde configuración y escala; `BASE_FOOD_WEIGHT` y los pesos base no larva quedan en `null` hasta definirse.
 - `MovementController` administra rumbo, velocidad, colisiones simples, evasión, `SEEK_FOOD`, `APPROACH_PREY`, `CHASE` y `CHARGE`; `FishAIController` prioriza `EVADE`, orquesta transiciones de caza, cooldown de charge y consumo seguro de presas vía `EntityManager`; `HungerSystem` recupera hambre.
 - `VisionSystem` no cambia estado/movimiento: solo registra contactos visibles, última posición conocida y `recoveryTimer` independiente por contacto.
 - La visión usa un cono de 270° orientado a la cabeza (`transient.orientation`: derecha/izquierda). La representación actual solo soporta orientación horizontal; no se infiere rotación vertical. Alcance `visionRange * scale`.

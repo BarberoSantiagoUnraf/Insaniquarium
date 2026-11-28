@@ -7,6 +7,8 @@ import EntityManager from '../entities/EntityManager.js';
 import MovementController from '../systems/MovementController.js';
 import HungerSystem from '../systems/HungerSystem.js';
 import FeedingSystem from '../systems/FeedingSystem.js';
+import GrowthSystem from '../systems/GrowthSystem.js';
+import { createFoodData } from '../entities/foodData.js';
 import { createAiDependencies } from '../ai/systemRoles.js';
 import {
   ECONOMY,
@@ -34,18 +36,24 @@ export default class GameScene extends Phaser.Scene {
     this.movementController = new MovementController();
     this.visionSystem = new VisionSystem();
     this.hungerSystem = new HungerSystem();
-    this.feedingSystem = new FeedingSystem({ distance: FOOD_RULES.RADIUS + 18 });
+    this.growthSystem = new GrowthSystem();
+    this.feedingSystem = new FeedingSystem({
+      distance: FOOD_RULES.RADIUS + 18,
+      growthSystem: this.growthSystem,
+    });
     this.fishAiController = new FishAIController({
       movementController: this.movementController,
       hungerSystem: this.hungerSystem,
       feedingSystem: this.feedingSystem,
       entityManager: this.entities,
+      growthSystem: this.growthSystem,
     });
     this.aiDependencies = createAiDependencies(this.entities);
     this.aiDependencies.movementController = this.movementController;
     this.aiDependencies.visionSystem = this.visionSystem;
     this.aiDependencies.hungerSystem = this.hungerSystem;
     this.aiDependencies.feedingSystem = this.feedingSystem;
+    this.aiDependencies.growthSystem = this.growthSystem;
     this.aiDependencies.fishAiController = this.fishAiController;
     this.initialFish = this.createInitialFish();
     this.fish = this.initialFish.references.shape;
@@ -179,14 +187,12 @@ export default class GameScene extends Phaser.Scene {
       .setStrokeStyle(2, 0xe0a055)
       .setDepth(20);
 
-    this.foods.push({
+    this.foods.push(createFoodData({
       id: `food-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       shape,
       radius: FOOD_RULES.RADIUS,
       bottomY: this.scale.height - FOOD_RULES.RADIUS - FOOD_RULES.BOTTOM_PADDING,
-      resting: false,
-      elapsed: 0,
-    });
+    }));
   }
 
   createInitialFish() {

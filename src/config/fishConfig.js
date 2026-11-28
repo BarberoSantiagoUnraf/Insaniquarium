@@ -1,11 +1,35 @@
-﻿import { GROWTH_STAGES, SPECIES } from './constants.js';
+﻿import { FISH_RULES, GROWTH_STAGES, SPECIES } from './constants.js';
+
+function isValidNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+export function generateIndividualScale() {
+  const { MIN, MAX } = FISH_RULES.SCALE;
+  return Number((MIN + Math.random() * (MAX - MIN)).toFixed(2));
+}
 
 export const PROVISIONAL_FISH_VALUES = Object.freeze({
-  BASE_WEIGHT_BY_STAGE: Object.freeze({
-    [GROWTH_STAGES.LARV]: 1,
-    [GROWTH_STAGES.JUVENILE]: null,
-    [GROWTH_STAGES.ADULT]: null,
-    [GROWTH_STAGES.OLD]: null,
+  BASE_FOOD_WEIGHT: null,
+  BASE_WEIGHT_BY_SPECIES: Object.freeze({
+    [SPECIES.MOJARRITA]: Object.freeze({
+      [GROWTH_STAGES.LARV]: 1,
+      [GROWTH_STAGES.JUVENILE]: null,
+      [GROWTH_STAGES.ADULT]: null,
+      [GROWTH_STAGES.OLD]: null,
+    }),
+    [SPECIES.SURUBI]: Object.freeze({
+      [GROWTH_STAGES.LARV]: 1,
+      [GROWTH_STAGES.JUVENILE]: null,
+      [GROWTH_STAGES.ADULT]: null,
+      [GROWTH_STAGES.OLD]: null,
+    }),
+    [SPECIES.DIENTUDO]: Object.freeze({
+      [GROWTH_STAGES.LARV]: 1,
+      [GROWTH_STAGES.JUVENILE]: null,
+      [GROWTH_STAGES.ADULT]: null,
+      [GROWTH_STAGES.OLD]: null,
+    }),
   }),
   HABITUAL_SPEED: Object.freeze({
     [SPECIES.MOJARRITA]: 62,
@@ -214,7 +238,7 @@ function createSpeciesConfig(species) {
       oscillation: { ...PROVISIONAL_FISH_VALUES.SURRENDER.OSCILLATION },
       orientationOscillation: { ...PROVISIONAL_FISH_VALUES.SURRENDER.ORIENTATION_OSCILLATION },
     },
-    baseWeightByStage: { ...PROVISIONAL_FISH_VALUES.BASE_WEIGHT_BY_STAGE },
+    baseWeightByStage: { ...PROVISIONAL_FISH_VALUES.BASE_WEIGHT_BY_SPECIES[species] },
     hunger: {
       max: null,
       decayInterval: null,
@@ -234,7 +258,9 @@ export const FISH_CONFIG = Object.freeze({
 });
 
 export const FISH_DERIVATION = Object.freeze({
-  scaledValue: (value, scale) => (value === null ? null : value * scale),
+  scaledValue: (value, scale) => (
+    value === null || !isValidNumber(scale) ? null : value * scale
+  ),
   habitualSpeed: (value, scale) => (value === null ? null : value / scale),
   boostedSpeed: (habitualSpeed, speedMultiplier, scale) => (
     habitualSpeed === null || speedMultiplier === null
@@ -242,6 +268,17 @@ export const FISH_DERIVATION = Object.freeze({
       : (habitualSpeed * speedMultiplier) / scale
   ),
 });
+
+export const GROWTH_INTAKE_RATIO = Object.freeze({
+  FOOD: 1,
+  PREY: 0.5,
+});
+
+export function deriveFoodStats(scale, baseWeight = PROVISIONAL_FISH_VALUES.BASE_FOOD_WEIGHT) {
+  return {
+    effectiveWeight: FISH_DERIVATION.scaledValue(baseWeight, scale),
+  };
+}
 
 export function deriveFishStats(species, scale, growthStage) {
   const config = FISH_CONFIG[species];
@@ -252,6 +289,10 @@ export function deriveFishStats(species, scale, growthStage) {
   return {
     habitualSpeed: FISH_DERIVATION.habitualSpeed(config.habitualSpeed, scale),
     effectiveWeight: FISH_DERIVATION.scaledValue(
+      config.baseWeightByStage[growthStage] ?? null,
+      scale,
+    ),
+    growthThreshold: FISH_DERIVATION.scaledValue(
       config.baseWeightByStage[growthStage] ?? null,
       scale,
     ),
