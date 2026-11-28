@@ -1,4 +1,4 @@
-﻿import { canConsumeBaseFood, GROWTH_INTAKE_RATIO } from '../config/fishConfig.js';
+﻿import { canConsumeBaseFood } from '../config/fishConfig.js';
 import { LIFE_STATES } from '../config/constants.js';
 
 function isFishAlive(fish) {
@@ -6,9 +6,9 @@ function isFishAlive(fish) {
 }
 
 export default class FeedingSystem {
-  constructor({ distance = 18, growthSystem = null } = {}) {
+  constructor({ distance = 18, consumptionSystem = null } = {}) {
     this.distance = distance;
-    this.growthSystem = growthSystem;
+    this.consumptionSystem = consumptionSystem;
   }
 
   findConsumableTarget(fish) {
@@ -26,9 +26,12 @@ export default class FeedingSystem {
     return selected;
   }
 
-  tryConsume(fish, foods, hungerSystem) {
+  tryConsume(fish, foods) {
     if (!isFishAlive(fish) || !canConsumeBaseFood(fish)) {
       return { consumed: false, reason: 'incompatible' };
+    }
+    if (!this.consumptionSystem) {
+      return { consumed: false, reason: 'consumption-unavailable' };
     }
 
     const target = this.findConsumableTarget(fish);
@@ -39,21 +42,15 @@ export default class FeedingSystem {
       return { consumed: false, reason: 'out-of-range' };
     }
 
-    const foodIndex = foods.findIndex((food) => (food.id ?? food.shape) === target.id);
-    if (foodIndex < 0) {
+    const food = foods.find((candidate) => (candidate.id ?? candidate.shape) === target.id);
+    if (!food) {
       return { consumed: false, reason: 'missing-food' };
     }
 
-    if (!hungerSystem || !hungerSystem.recover(fish)) {
-      return { consumed: false, reason: 'hunger-recover-failed' };
+    const result = this.consumptionSystem.consumeFood(fish, food, foods);
+    if (!result.consumed) {
+      return result;
     }
-
-    const ingestedWeight = foods[foodIndex].stats?.effectiveWeight;
-    const [food] = foods.splice(foodIndex, 1);
-    food.shape?.destroy();
-    fish.transient.feeding.targetId = null;
-    fish.transient.feeding.targetLastPosition = null;
-    this.growthSystem?.registerIntake(fish, ingestedWeight, GROWTH_INTAKE_RATIO.FOOD);
-    return { consumed: true, food, ingestedWeight };
+    return { ...result, food };
   }
 }

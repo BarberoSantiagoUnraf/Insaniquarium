@@ -1,6 +1,6 @@
 ﻿import { BEHAVIOR_STATES } from './behaviorStates.js';
 import { VISION_CATEGORIES } from './visionTypes.js';
-import { GROWTH_INTAKE_RATIO, PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
+import { PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
 import { LIFE_STATES, SPECIES } from '../config/constants.js';
 
 function isFishAlive(fish) {
@@ -94,12 +94,21 @@ function getPreyTarget(fish, allFishes) {
 }
 
 export default class FishAIController {
-  constructor({ movementController, hungerSystem, feedingSystem, entityManager, growthSystem = null, onDeath = null } = {}) {
+  constructor({
+    movementController,
+    hungerSystem,
+    feedingSystem,
+    entityManager,
+    growthSystem = null,
+    consumptionSystem = null,
+    onDeath = null,
+  } = {}) {
     this.movementController = movementController;
     this.hungerSystem = hungerSystem;
     this.feedingSystem = feedingSystem;
     this.entityManager = entityManager;
     this.growthSystem = growthSystem;
+    this.consumptionSystem = consumptionSystem;
     this.onDeath = onDeath;
   }
 
@@ -550,6 +559,32 @@ export default class FishAIController {
     fish.transient.isSeekingFood = false;
   }
 
+  activateComfortAfterConsumption(fish) {
+    if (!isFishAlive(fish)) return false;
+    const state = fish.transient.behaviorState;
+    if (state === BEHAVIOR_STATES.EVADE || state === BEHAVIOR_STATES.SURRENDER) return false;
+    if (fish.transient.evasion?.active || fish.transient.surrender?.active) return false;
+
+    this.clearFeedingTarget(fish);
+    this.clearPreyTarget(fish);
+    this.clearChase(fish);
+    this.clearCharge(fish);
+
+    const comfort = fish.transient.comfort;
+    if (!comfort) return false;
+    this.movementController.resetComfortOrientation(fish);
+    comfort.phase = COMFORT_PHASES.REST;
+    comfort.phaseElapsed = 0;
+    comfort.phaseDuration = this.isComfortConfigured(fish)
+      ? this.getRandomComfortDuration(fish, COMFORT_PHASES.REST)
+      : null;
+    comfort.anchor = null;
+    comfort.interrupted = false;
+    fish.transient.behaviorState = BEHAVIOR_STATES.COMFORT;
+    fish.transient.isSeekingFood = false;
+    return true;
+  }
+
   suspendComfort(fish) {
     const comfort = fish.transient.comfort;
     if (!comfort) return;
@@ -561,11 +596,7 @@ export default class FishAIController {
   }
 
   isHungerConfigured(fish) {
-    const stats = fish.stats ?? {};
-    return isPositiveNumber(stats.hungerMax)
-      && isPositiveNumber(stats.hungerDecayInterval)
-      && isValidNumber(stats.hungerSeekThreshold)
-      && isPositiveNumber(stats.hungerRecoveryAmount);
+    return this.hungerSystem?.isConfigured?.(fish) ?? false;
   }
 
   canSeekFood(fish) {
@@ -829,8 +860,8 @@ export default class FishAIController {
   }
 
   tryConsumeFood(fish, foods) {
-    if (!this.feedingSystem || !this.hungerSystem) return;
-    const result = this.feedingSystem.tryConsume(fish, foods, this.hungerSystem);
+    if (!this.feedingSystem) return;
+    const result = this.feedingSystem.tryConsume(fish, foods);
     if (result.consumed) {
       this.clearFeedingTarget(fish);
       if (fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD && !this.canSeekFood(fish)) {
@@ -1191,7 +1222,7 @@ export default class FishAIController {
   }
 
   tryConsumePrey(fish, targetInfo) {
-    if (!this.entityManager || !targetInfo?.target) return false;
+    if (!this.consumptionSystem || !this.entityManager || !targetInfo?.target) return false;
     const targetId = targetInfo.target.persistent?.id;
     const target = this.entityManager.getFishById(targetId);
     if (!target || !this.isValidPreyTarget(fish, target)) return false;
@@ -1203,15 +1234,7 @@ export default class FishAIController {
     const preyRadius = this.getFishRadius(target);
     if (predatorRadius === null || preyRadius === null) return false;
     if (distance > predatorRadius + preyRadius) return false;
-    const ingestedWeight = target.stats?.effectiveWeight;
-    const removed = this.entityManager.removeFish(targetId);
-    if (!removed) return false;
-    this.movementController.unregisterFish(targetId);
-    this.growthSystem?.registerIntake(fish, ingestedWeight, GROWTH_INTAKE_RATIO.PREY);
-    if (this.hungerSystem?.isConfigured(fish)) {
-      this.hungerSystem.recover(fish);
-    }
-    return true;
+    return Boolean(this.consumptionSystem.consumePrey(fish, target).consumed);
   }
 
   getPhysicalPosition(fish) {
@@ -1234,6 +1257,7 @@ export default class FishAIController {
   }
 
   resolvePostHuntState(fish, fishes, entry, delta) {
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) return;
     this.setPostHuntBehaviorState(fish, fishes);
     const state = fish.transient.behaviorState;
     if (state === BEHAVIOR_STATES.APPROACH_PREY) {

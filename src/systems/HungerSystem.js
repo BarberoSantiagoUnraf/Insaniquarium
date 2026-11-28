@@ -67,23 +67,24 @@ export default class HungerSystem {
   }
 
   isConfigured(fish) {
-    return this.canRecover(fish);
+    return isPositiveNumber(fish.stats?.hungerMax)
+      && isPositiveNumber(fish.stats?.hungerDecayInterval)
+      && isValidNumber(fish.stats?.hungerSeekThreshold);
   }
 
   canRecover(fish) {
-    return isPositiveNumber(fish.stats?.hungerRecoveryAmount) && isPositiveNumber(fish.stats?.hungerMax);
+    return isPositiveNumber(fish.stats?.hungerMax);
   }
 
   recover(fish) {
     if (!this.canRecover(fish)) {
       return false;
     }
-    const max = fish.stats.hungerMax;
-    const amount = fish.stats.hungerRecoveryAmount;
-    const current = isValidNumber(fish.transient.hunger) ? fish.transient.hunger : max;
-    fish.transient.hunger = Math.min(max, Math.max(0, current + amount));
+    fish.transient.hunger = fish.stats.hungerMax;
     fish.transient.hungerTimer = 0;
     fish.transient.survivalTimer = 0;
+    fish.transient.isHungry = false;
+    fish.transient.isSeekingFood = false;
     return true;
   }
 }

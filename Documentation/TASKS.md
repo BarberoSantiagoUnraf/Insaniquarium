@@ -2180,3 +2180,129 @@ Ejecutar las pruebas disponibles y `npm run build`. Informar cuáles se ejecutar
 - No introducir valores de balance adicionales.
 
 Al finalizar, presentar archivos modificados, responsabilidades implementadas, pruebas ejecutadas y posibles problemas pendientes. Esperar revisión antes de realizar cualquier otra tarea.
+
+# Instrucción 14 — Operación centralizada de consumo
+
+## Objetivo
+
+Implementar una operación única y compartida para consumir alimento base y presas. El objetivo es evitar duplicaciones, mantener consistentes los efectos del consumo y centralizar las validaciones.
+
+## 1. Nuevo ConsumptionSystem
+
+Crear `ConsumptionSystem` dentro de `src/systems/`.
+
+Será responsable de coordinar la operación de consumo para ambos tipos de objetivos:
+
+- Alimento base.
+- Peces compatibles como presas.
+
+`FeedingSystem` y `FishAIController` deben delegar en este sistema la operación final de consumo. Pueden conservar sus responsabilidades actuales de búsqueda, selección de objetivos, compatibilidad y detección de contacto.
+
+No duplicar la lógica de consumo entre ambos sistemas.
+
+## 2. Validaciones
+
+Antes de ejecutar un consumo, validar:
+
+1. Que el consumidor exista y permanezca en estado `ALIVE`.
+2. Que el objetivo exista y siga activo en su repositorio correspondiente.
+3. Que el objetivo sea compatible con la dieta del consumidor.
+4. Que el objetivo no haya sido consumido previamente.
+
+Una operación exitosa debe impedir que otra invocación vuelva a consumir el mismo objetivo.
+
+La operación debe ser síncrona. No introducir procesos asíncronos ni mecanismos de concurrencia innecesarios.
+
+## 3. Operación de consumo
+
+Cuando todas las validaciones sean correctas:
+
+1. Registrar el objetivo como consumido para impedir duplicaciones.
+2. Retirar el objetivo de su repositorio.
+3. Destruir su representación visual.
+4. Obtener el peso efectivo del objetivo.
+5. Registrar el progreso de crecimiento.
+6. Reiniciar el temporizador de hambre del consumidor a su valor base.
+7. Reiniciar el temporizador de supervivencia.
+8. Activar `COMFORT` en el consumidor, comenzando directamente en la fase `rest`.
+
+La eliminación de una presa debe conservar la limpieza de referencias existente en `GameScene.removeFish()`: `EntityManager`, `MovementController`, `VisionSystem` y referencias de IA. No duplicar ni omitir esa limpieza.
+
+El consumo no debe fallar porque el crecimiento no pueda avanzar por falta de configuración, umbral inválido o porque el pez ya sea `OLD`. El crecimiento es un efecto posterior opcional, no una condición para consumir.
+
+## 4. Peso ingerido
+
+Mantener las reglas existentes:
+
+- Alimento base: 100% de su peso efectivo.
+- Presa: 50% de su peso efectivo.
+
+Utilizar `GROWTH_INTAKE_RATIO` y `GrowthSystem.registerIntake()` existentes. No modificar las reglas de crecimiento.
+
+El peso ingerido no debe modificar la cantidad de hambre recuperada.
+
+## 5. Recuperación del hambre
+
+Simplificar la recuperación para que, después de cualquier consumo exitoso, el hambre vuelva a su valor base (`hungerMax`).
+
+- Reiniciar `hungerTimer`.
+- Reiniciar `survivalTimer`.
+- No utilizar `hungerRecoveryAmount` para calcular la recuperación.
+- No aplicar recuperación proporcional al peso ingerido.
+
+Mantener las reglas de muerte y supervivencia aprobadas en la etapa 13.
+
+## 6. Integración con COMFORT
+
+Tras consumir correctamente, el consumidor debe entrar inmediatamente en `COMFORT`, comenzando directamente en la fase `rest`.
+
+Respetar los estados prioritarios existentes. La activación de COMFORT no debe sobrescribir `EVADE` ni `SURRENDER` si alguno permanece activo.
+
+Revisar especialmente el flujo posterior a la captura de presas: `resolvePostHuntState()` no debe reemplazar el estado `COMFORT` después de un consumo exitoso.
+
+No modificar la duración, las preferencias ni las oscilaciones ya implementadas para COMFORT.
+
+## 7. Integración de sistemas
+
+- `FeedingSystem`: conserva la detección y selección de alimento base, pero delega el consumo.
+- `FishAIController`: conserva la detección de presas y validación de contacto físico, pero delega el consumo.
+- `GameScene`: instancia e inyecta `ConsumptionSystem` y proporciona los mecanismos necesarios para retirar alimento o peces, reutilizando la limpieza existente.
+- `GrowthSystem`: no requiere cambios funcionales.
+- `HungerSystem`: adaptar la recuperación para reiniciar el hambre a su valor base.
+
+Evitar dependencias circulares y no trasladar responsabilidades de IA, visión o movimiento al nuevo sistema.
+
+## 8. Restricciones
+
+- No modificar las reglas de dieta.
+- No modificar distancias ni condiciones de contacto.
+- No modificar el sistema de crecimiento.
+- No modificar las prioridades de estados.
+- No modificar las reglas de muerte.
+- No agregar inventarios, historial persistente ni telemetría.
+- No introducir nuevas mecánicas ni parámetros de balance.
+- Mantener los sistemas existentes y limitar los cambios a la centralización del consumo y sus integraciones.
+
+## 9. Verificación
+
+Comprobar al menos estos casos:
+
+1. Consumo exitoso de alimento base.
+2. Consumo exitoso de una presa.
+3. Un objetivo no puede consumirse dos veces.
+4. Un objetivo inexistente o inactivo no produce efectos.
+5. Un consumidor muerto no puede consumir.
+6. Una dieta incompatible impide el consumo.
+7. El alimento base aporta el 100% del peso efectivo al crecimiento.
+8. Una presa aporta el 50% del peso efectivo al crecimiento.
+9. El hambre vuelve a `hungerMax` tras ambos tipos de consumo.
+10. El temporizador de supervivencia se reinicia tras ambos tipos de consumo.
+11. Un consumo exitoso activa COMFORT directamente en `rest`.
+12. El flujo posterior a una captura no sobrescribe COMFORT.
+13. Los estados prioritarios conservan su comportamiento.
+14. La eliminación de presas limpia todas las referencias correspondientes.
+15. Si el crecimiento no está configurado o el pez es OLD, el consumo sigue siendo válido.
+
+Ejecutar las pruebas disponibles y `npm run build`. Informar qué verificaciones se ejecutaron realmente, sus resultados y cualquier limitación encontrada.
+
+No realizar commit ni push. Esperar revisión.

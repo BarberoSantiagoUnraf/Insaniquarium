@@ -8,6 +8,7 @@ import MovementController from '../systems/MovementController.js';
 import HungerSystem from '../systems/HungerSystem.js';
 import FeedingSystem from '../systems/FeedingSystem.js';
 import GrowthSystem from '../systems/GrowthSystem.js';
+import ConsumptionSystem from '../systems/ConsumptionSystem.js';
 import { createFoodData } from '../entities/foodData.js';
 import { createAiDependencies } from '../ai/systemRoles.js';
 import {
@@ -38,9 +39,17 @@ export default class GameScene extends Phaser.Scene {
     this.visionSystem = new VisionSystem();
     this.hungerSystem = new HungerSystem();
     this.growthSystem = new GrowthSystem();
+    this.consumptionSystem = new ConsumptionSystem({
+      entityManager: this.entities,
+      hungerSystem: this.hungerSystem,
+      growthSystem: this.growthSystem,
+      removeFood: (food) => this.removeFood(food),
+      removeFish: (fish) => this.removeFish(fish),
+      onConsumed: (fish) => this.fishAiController.activateComfortAfterConsumption(fish),
+    });
     this.feedingSystem = new FeedingSystem({
       distance: FOOD_RULES.RADIUS + 18,
-      growthSystem: this.growthSystem,
+      consumptionSystem: this.consumptionSystem,
     });
     this.fishAiController = new FishAIController({
       movementController: this.movementController,
@@ -48,6 +57,7 @@ export default class GameScene extends Phaser.Scene {
       feedingSystem: this.feedingSystem,
       entityManager: this.entities,
       growthSystem: this.growthSystem,
+      consumptionSystem: this.consumptionSystem,
       onDeath: (fish) => this.beginDeath(fish),
     });
     this.aiDependencies = createAiDependencies(this.entities);
@@ -56,6 +66,7 @@ export default class GameScene extends Phaser.Scene {
     this.aiDependencies.hungerSystem = this.hungerSystem;
     this.aiDependencies.feedingSystem = this.feedingSystem;
     this.aiDependencies.growthSystem = this.growthSystem;
+    this.aiDependencies.consumptionSystem = this.consumptionSystem;
     this.aiDependencies.fishAiController = this.fishAiController;
     this.initialFish = this.createInitialFish();
     this.fish = this.initialFish.references.shape;
@@ -144,8 +155,7 @@ export default class GameScene extends Phaser.Scene {
       if (food.resting) {
         food.elapsed += delta;
         if (food.elapsed >= FOOD_RULES.REST_DURATION) {
-          food.shape.destroy();
-          this.foods.splice(index, 1);
+          this.removeFood(food);
         }
         continue;
       }
@@ -197,6 +207,17 @@ export default class GameScene extends Phaser.Scene {
       radius: FOOD_RULES.RADIUS,
       bottomY: this.scale.height - FOOD_RULES.RADIUS - FOOD_RULES.BOTTOM_PADDING,
     }));
+  }
+
+  removeFood(food) {
+    const index = this.foods.findIndex((candidate) => candidate === food
+      || (food?.id !== undefined && candidate?.id === food.id));
+    if (index < 0) {
+      return false;
+    }
+    const [removed] = this.foods.splice(index, 1);
+    removed.shape?.destroy?.();
+    return true;
   }
 
   createInitialFish() {
