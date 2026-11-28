@@ -217,11 +217,7 @@ export default class FishAIController {
         const targetPosition = this.getSeekFoodTargetPosition(fish);
         this.movementController.updateSeekFood(entry, delta, targetPosition);
         this.tryConsumeFood(fish, foods);
-        if (fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD && !this.canSeekFood(fish)) {
-          this.clearFeedingTarget(fish);
-          fish.transient.isSeekingFood = false;
-          fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
-        }
+        this.resolvePostFeedingState(fish);
         continue;
       }
 
@@ -859,16 +855,21 @@ export default class FishAIController {
     }
   }
 
+  resolvePostFeedingState(fish) {
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) return;
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD && !this.canSeekFood(fish)) {
+      this.clearFeedingTarget(fish);
+      fish.transient.isSeekingFood = false;
+      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    }
+  }
+
   tryConsumeFood(fish, foods) {
     if (!this.feedingSystem) return;
     const result = this.feedingSystem.tryConsume(fish, foods);
-    if (result.consumed) {
-      this.clearFeedingTarget(fish);
-      if (fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD && !this.canSeekFood(fish)) {
-        fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
-        fish.transient.isSeekingFood = false;
-      }
-    }
+    if (!result.consumed) return;
+    this.clearFeedingTarget(fish);
+    this.resolvePostFeedingState(fish);
   }
 
   updateSurrenderState(entry, delta) {
