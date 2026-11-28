@@ -653,13 +653,17 @@ export default class FishAIController {
 
   tryConsumePrey(fish, targetInfo) {
     if (!this.entityManager || !targetInfo?.target) return false;
-    if (!this.isValidPreyTarget(fish, targetInfo.target)) return false;
-    const distance = this.getDistance(fish.transient.position, targetInfo.position);
+    const targetId = targetInfo.target.persistent?.id;
+    const target = this.entityManager.getFishById(targetId);
+    if (!target || !this.isValidPreyTarget(fish, target)) return false;
+    const predatorPosition = this.getPhysicalPosition(fish);
+    const preyPosition = this.getPhysicalPosition(target);
+    if (!predatorPosition || !preyPosition) return false;
+    const distance = this.getDistance(predatorPosition, preyPosition);
     const predatorRadius = this.getFishRadius(fish);
-    const preyRadius = this.getFishRadius(targetInfo.target);
+    const preyRadius = this.getFishRadius(target);
     if (predatorRadius === null || preyRadius === null) return false;
     if (distance > predatorRadius + preyRadius) return false;
-    const targetId = targetInfo.target.persistent.id;
     const removed = this.entityManager.removeFish(targetId);
     if (!removed) return false;
     this.movementController.unregisterFish(targetId);
@@ -667,6 +671,14 @@ export default class FishAIController {
       this.hungerSystem.recover(fish);
     }
     return true;
+  }
+
+  getPhysicalPosition(fish) {
+    const shape = fish?.references?.shape;
+    if (!shape) return null;
+    const { x, y } = shape;
+    if (!isValidNumber(x) || !isValidNumber(y)) return null;
+    return { x, y };
   }
 
   getFishRadius(fish) {

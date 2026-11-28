@@ -1274,3 +1274,45 @@ Comprobar:
 - No crear commits ni realizar push sin autorización expresa.
 
 Al terminar, detenerse y esperar la revisión antes de avanzar a otra instrucción.
+# Corrección puntual — Instrucción 08: Detección de captura durante CHARGE
+
+## Objetivo
+Corregir la detección de captura para impedir que un pez consuma a una presa utilizando su última posición conocida cuando esta ya se encuentra lejos.
+
+## Problema detectado
+En `FishAIController.js`, `tryConsumePrey()` utiliza `targetInfo.position` para calcular la distancia de captura.
+
+Durante CHARGE, `targetInfo.position` puede corresponder a `lastKnownPosition` de VisionSystem cuando la presa perdió contacto visual. Esto permite una captura incorrecta basada en una posición desactualizada.
+
+## Corrección requerida
+1. La captura debe comprobar exclusivamente la posición física actual del depredador y de la presa.
+2. Obtener ambas posiciones desde sus entidades actuales, no desde `targetInfo.position` ni desde posiciones recordadas.
+3. Mantener la fórmula de captura existente:
+
+   `distance <= predatorRadius + preyRadius`
+
+4. Si la presa no existe, fue removida, no tiene una posición válida o sus referencias físicas no están disponibles, la captura debe fallar de forma segura.
+5. La recuperación visual debe continuar funcionando exclusivamente para el seguimiento y movimiento de CHARGE. No debe habilitar capturas mediante posiciones recordadas.
+6. No modificar la duración de CHARGE, cooldown, velocidad, distancia de activación, prioridades, evasión, dieta ni otros comportamientos.
+
+## Alcance
+- Modificar únicamente la lógica necesaria para validar la distancia real de captura.
+- No refactorizar sistemas.
+- No introducir nuevas hitboxes, radios ni fórmulas.
+- Mantener el uso de EntityManager para eliminar la presa y la recuperación de hambre existente.
+
+## Validación
+- [x] Una presa cercana se consume correctamente.
+- [x] Una presa distante no se consume aunque CHARGE siga su última posición conocida.
+- [x] La pérdida de contacto visual no produce capturas falsas.
+- [x] Los peces mantienen su seguimiento por posición recordada.
+- [x] La captura sigue utilizando los radios efectivos existentes.
+- [x] No se generan consumos duplicados ni referencias inválidas.
+- [x] No se producen regresiones en CHASE, APPROACH_PREY, evasión ni alimentación básica.
+
+## Entrega
+Actualizar la documentación de tareas y changelog siguiendo el formato existente. Ejecutar `npm run build` y reportar el resultado real.
+
+No realizar commit ni push sin autorización explícita. Al finalizar, informar archivos modificados, validaciones realizadas y posibles limitaciones. Detenerse y esperar revisión.
+
+- [x] Corrección puntual Instrucción 08: la captura usa posiciones físicas actuales de depredador y presa; la recuperación visual queda limitada al seguimiento de CHARGE.

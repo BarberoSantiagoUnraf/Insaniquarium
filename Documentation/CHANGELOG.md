@@ -114,3 +114,9 @@ pm run build OK; checks Node para inactividad con null, activación con config v
 - FishAIController: transición CHASE->CHARGE con hambre/config/cooldown/presa válida y distancia <= isionRange/3; conserva presa, usa última posición conocida, no reinicia max timer al recuperar visión, captura por suma de radios, consume una vez vía EntityManager.removeFish, recupera hambre por HungerSystem.recover, cooldown también al interrumpir por EVADE; post-caza retorna a APPROACH_PREY/SEEK_FOOD/ROAM. Supervivencia cuenta CHARGE como búsqueda.
 - EntityManager: agrega emoveFish; GameScene cablea entityManager al AI y poda referencias destruidas.
 - Validación: cmd /c npm run build OK; checks Node para derivación de stats, activación CHARGE en umbral, consumo único + recuperación + cooldown.
+
+## 2026-11-28 - Corrección puntual Instrucción 08: Detección de captura durante CHARGE
+- FishAIController: tryConsumePrey resuelve la presa vigente en EntityManager y calcula la distancia de captura con las posiciones físicas actuales de depredador y presa (references.shape), sin usar targetInfo.position ni posiciones recordadas.
+- FishAIController: getPhysicalPosition devuelve null ante referencias ausentes o coordenadas no finitas, por lo que la captura falla de forma segura; se conservan la fórmula de radios efectivos, el consumo único vía EntityManager.removeFish y la recuperación de hambre.
+- CHARGE mantiene la recuperación visual únicamente para seguimiento y movimiento; no cambian duración, cooldown, velocidad, activación, prioridades, evasión ni dietas.
+- Validación: cmd /c npm run build OK (solo advertencia de chunk >500 kB por Phaser); script Node ad-hoc 16/16 comprobaciones OK (captura cercana y distante, presa removida, posición inválida, ausencia de referencias, sin duplicados, seguimiento por posición recordada y regresiones de CHASE, APPROACH_PREY, SEEK_FOOD, ROAM y EVADE).
