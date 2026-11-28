@@ -158,6 +158,58 @@ export default class MovementController {
     this.syncFish(entry);
   }
 
+  beginSurrender(entry) {
+    const fish = entry.fish;
+    fish.transient.surrender.anchor = null;
+    const shape = fish.references.shape;
+    if (shape) {
+      shape.rotation = 0;
+    }
+  }
+
+  updateSurrender(entry, surrender, elapsed) {
+    const fish = entry.fish;
+    const shape = fish.references.shape;
+    const oscillation = surrender?.oscillation;
+    if (!shape || !isFiniteNumber(oscillation?.amplitude) || !isFiniteNumber(oscillation?.period) || oscillation.period <= 0) {
+      return;
+    }
+
+    const surrenderState = fish.transient.surrender;
+    if (!surrenderState.anchor) {
+      const limits = this.getBounds(entry);
+      surrenderState.anchor = {
+        x: Math.min(limits.maxX, Math.max(limits.minX, shape.x)),
+        y: Math.min(limits.maxY, Math.max(limits.minY, shape.y)),
+      };
+    }
+
+    const phase = (elapsed / oscillation.period) * Math.PI * 2;
+    const limits = this.getBounds(entry);
+    shape.x = Math.min(limits.maxX, Math.max(limits.minX, surrenderState.anchor.x + Math.sin(phase) * oscillation.amplitude));
+    shape.y = Math.min(
+      limits.maxY,
+      Math.max(limits.minY, surrenderState.anchor.y + Math.cos(phase * 0.7) * oscillation.amplitude * 0.5),
+    );
+
+    const orientation = surrender?.orientationOscillation;
+    if (isFiniteNumber(orientation?.amplitude) && isFiniteNumber(orientation?.period) && orientation.period > 0) {
+      const orientationPhase = (elapsed / orientation.period) * Math.PI * 2;
+      shape.rotation = Math.sin(orientationPhase) * orientation.amplitude;
+    }
+
+    this.syncFish(entry);
+  }
+
+  endSurrender(entry) {
+    const fish = entry.fish;
+    fish.transient.surrender.anchor = null;
+    const shape = fish.references?.shape;
+    if (shape) {
+      shape.rotation = 0;
+    }
+  }
+
   beginEvade(entry, threatPosition) {
     entry.evadeHeadingSet = false;
     this.setEvadeHeading(entry, threatPosition);

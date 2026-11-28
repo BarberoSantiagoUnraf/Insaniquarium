@@ -104,6 +104,7 @@ export default class FishAIController {
 
     for (const entry of this.movementController.entries.values()) {
       const fish = entry.fish;
+      this.updateSurrenderState(entry, delta);
       this.updateEvasionState(entry, delta);
 
       this.updateBehaviorState(fish, fishes, delta);
@@ -201,6 +202,11 @@ export default class FishAIController {
           fish.transient.isSeekingFood = false;
           fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
         }
+        continue;
+      }
+
+      if (state === BEHAVIOR_STATES.SURRENDER) {
+        this.movementController.updateSurrender(entry, fish.stats.surrender, fish.transient.surrender.timer);
         continue;
       }
 
@@ -821,12 +827,35 @@ export default class FishAIController {
     }
   }
 
+  updateSurrenderState(entry, delta) {
+    const fish = entry.fish;
+    const surrender = fish.transient.surrender;
+    if (!surrender?.active) return;
+
+    surrender.timer += delta;
+    if (!isPositiveNumber(surrender.duration) || surrender.timer < surrender.duration) return;
+
+    const threat = getVisibleThreat(fish);
+    this.clearSurrender(entry);
+    if (threat) {
+      this.startEvasion(entry, threat);
+      return;
+    }
+    fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    fish.transient.isSeekingFood = false;
+  }
+
   updateEvasionState(entry, delta) {
     const fish = entry.fish;
     const evasion = fish.transient.evasion;
     const threat = getVisibleThreat(fish);
+    const surrender = fish.transient.surrender;
+    const sameSurrenderThreat = fish.transient.behaviorState === BEHAVIOR_STATES.SURRENDER
+      && surrender.active
+      && threat
+      && threat.id === surrender.threatId;
 
-    if (threat) {
+    if (threat && !sameSurrenderThreat) {
       evasion.threatLastPosition = { ...threat.position };
       if (!evasion.active && shouldTriggerEvasion(fish)) {
         this.startEvasion(entry, threat);
@@ -852,9 +881,53 @@ export default class FishAIController {
       evasion.boostCooldownTimer = Math.max(0, evasion.boostCooldownTimer - delta);
     }
 
+    if (this.canStartSurrender(fish) && threat && evasion.timer >= fish.stats.surrender.resistanceDuration) {
+      this.startSurrender(entry, threat);
+      return;
+    }
+
     if (evasion.timer >= evasion.duration) {
       this.endEvasion(entry);
     }
+  }
+
+  canStartSurrender(fish) {
+    const surrender = fish.stats?.surrender;
+    return isPositiveNumber(surrender?.resistanceDuration) && isPositiveNumber(surrender?.duration);
+  }
+
+  startSurrender(entry, threat) {
+    const fish = entry.fish;
+    if (!this.canStartSurrender(fish) || !threat) return false;
+
+    this.clearEvasion(entry);
+    this.clearChase(fish);
+    this.clearPreyTarget(fish);
+    this.clearFeedingTarget(fish);
+    this.clearSchool(fish);
+    this.suspendComfort(fish);
+
+    const surrender = fish.transient.surrender;
+    surrender.active = true;
+    surrender.timer = 0;
+    surrender.duration = fish.stats.surrender.duration;
+    surrender.threatId = threat.id;
+    surrender.anchor = null;
+    fish.transient.behaviorState = BEHAVIOR_STATES.SURRENDER;
+    fish.transient.isSeekingFood = false;
+    this.movementController.beginSurrender(entry);
+    return true;
+  }
+
+  clearSurrender(entry) {
+    const surrender = entry.fish.transient.surrender;
+    if (!surrender) return;
+    surrender.active = false;
+    surrender.timer = 0;
+    surrender.duration = null;
+    surrender.threatId = null;
+    surrender.anchor = null;
+    this.movementController.endSurrender(entry);
   }
 
   startEvasion(entry, threat) {
@@ -865,6 +938,9 @@ export default class FishAIController {
       return;
     }
 
+    if (fish.transient.surrender?.active) {
+      this.clearSurrender(entry);
+    }
     if (fish.transient.charge?.active) {
       this.endCharge(fish, { consumed: false });
     }
@@ -892,7 +968,7 @@ export default class FishAIController {
     );
   }
 
-  endEvasion(entry) {
+  clearEvasion(entry) {
     const fish = entry.fish;
     const evasion = fish.transient.evasion;
     evasion.active = false;
@@ -903,6 +979,12 @@ export default class FishAIController {
     evasion.boostActive = false;
     evasion.boostTimer = 0;
     evasion.boostCooldownTimer = 0;
+    this.movementController.endEvade(entry);
+  }
+
+  endEvasion(entry) {
+    const fish = entry.fish;
+    this.clearEvasion(entry);
     const fishes = [...this.movementController.entries.values()].map((item) => item.fish);
     this.clearChase(fish);
     if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
@@ -918,7 +1000,6 @@ export default class FishAIController {
       fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
       fish.transient.isSeekingFood = false;
     }
-    this.movementController.endEvade(entry);
   }
 
   isValidPreyTarget(fish, targetFish) {

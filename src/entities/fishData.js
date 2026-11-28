@@ -64,6 +64,13 @@ export function createFishData({ id, species, x, y }) {
         anchor: null,
         interrupted: false,
       },
+      surrender: {
+        active: false,
+        timer: 0,
+        duration: null,
+        threatId: null,
+        anchor: null,
+      },
       chase: {
         active: false,
         timer: 0,

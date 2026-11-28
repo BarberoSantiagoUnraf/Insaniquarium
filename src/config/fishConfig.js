@@ -69,6 +69,20 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
       [SPECIES.DIENTUDO]: Object.freeze({ depthRatio: 0.6 }),
     }),
   }),
+  SURRENDER: Object.freeze({
+    RESISTANCE: Object.freeze({
+      [SPECIES.MOJARRITA]: 1600,
+      [SPECIES.DIENTUDO]: 1900,
+      [SPECIES.SURUBI]: 2200,
+    }),
+    DURATION: Object.freeze({
+      [SPECIES.MOJARRITA]: 3000,
+      [SPECIES.DIENTUDO]: 3500,
+      [SPECIES.SURUBI]: 4000,
+    }),
+    OSCILLATION: Object.freeze({ amplitude: 1.5, period: 2200 }),
+    ORIENTATION_OSCILLATION: Object.freeze({ amplitude: 0.05, period: 2800 }),
+  }),
 });
 
 export const GROWTH_STAGE_ORDER = Object.freeze([
@@ -194,7 +208,12 @@ function createSpeciesConfig(species) {
       preferencePatience: PROVISIONAL_FISH_VALUES.COMFORT.PREFERENCE_PATIENCE,
       preference: { ...PROVISIONAL_FISH_VALUES.COMFORT.PREFERENCE[species] },
     },
-    surrenderDuration: null,
+    surrender: {
+      resistanceDuration: PROVISIONAL_FISH_VALUES.SURRENDER.RESISTANCE[species],
+      duration: PROVISIONAL_FISH_VALUES.SURRENDER.DURATION[species],
+      oscillation: { ...PROVISIONAL_FISH_VALUES.SURRENDER.OSCILLATION },
+      orientationOscillation: { ...PROVISIONAL_FISH_VALUES.SURRENDER.ORIENTATION_OSCILLATION },
+    },
     baseWeightByStage: { ...PROVISIONAL_FISH_VALUES.BASE_WEIGHT_BY_STAGE },
     hunger: {
       max: null,
@@ -278,6 +297,17 @@ export function deriveFishStats(species, scale, growthStage) {
           orientationOscillation: { ...config.comfort.orientationOscillation },
           preferencePatience: config.comfort.preferencePatience,
           preference: { ...config.comfort.preference },
+        }
+      : null,
+    surrender: config.surrender
+      ? {
+          resistanceDuration: config.surrender.resistanceDuration,
+          duration: config.surrender.duration,
+          oscillation: {
+            amplitude: FISH_DERIVATION.scaledValue(config.surrender.oscillation.amplitude, scale),
+            period: config.surrender.oscillation.period,
+          },
+          orientationOscillation: { ...config.surrender.orientationOscillation },
         }
       : null,
     hungerMax: config.hunger.max,

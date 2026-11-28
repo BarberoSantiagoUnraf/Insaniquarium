@@ -1710,3 +1710,128 @@ No realizar commit ni push. No ampliar el alcance.
 - Verificación: 10/10 comprobaciones, regresiones 23/23 y 16/16, separación sin superposiciones ni salidas del acuario y build correcto.
 - Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
 - Sin commit ni push.
+
+# Instrucción incremental 11 — Implementar SURRENDER
+
+## Objetivo
+
+Implementar el estado `SURRENDER` para los peces que sean presas potenciales de otros peces, integrándolo con la evasión y el movimiento existentes.
+
+Antes de modificar código, leer `Documentation/CURRENT_STATE.md` y consultar `Documentation/ARCHITECTURE.md`, además de inspeccionar la implementación actual de `EVADE`, `COMFORT`, `VisionSystem` y `MovementController`.
+
+## Comportamiento aprobado
+
+1. Un pez comienza intentando escapar mediante `EVADE`.
+2. Si permanece en `EVADE` durante su tiempo de resistencia y el depredador continúa visible en su campo de visión, entra en `SURRENDER`.
+3. No se debe exigir una medición adicional de distancia recorrida ni una fórmula de probabilidad: el disparador aprobado es el tiempo transcurrido y la presencia visible de la amenaza.
+4. Durante `SURRENDER`, el pez deja de intentar escapar y permanece prácticamente inmóvil, con pequeñas oscilaciones de posición y orientación similares a `COMFORT`.
+5. La rendición tiene duración fija, configurable por especie. No termina anticipadamente porque el depredador se aleje.
+6. Al finalizar:
+   - Si hay un depredador visible que continúa siendo una amenaza, vuelve a `EVADE`.
+   - Si no hay una amenaza visible, vuelve a `ROAM`.
+7. La rendición no consume automáticamente al pez. Un depredador puede capturarlo mediante las reglas habituales de dieta y contacto físico.
+
+## Configuración provisional
+
+Centralizar los parámetros en `PROVISIONAL_FISH_VALUES.SURRENDER`, siguiendo el patrón de `COMFORT`.
+
+| Especie | Resistencia en EVADE | Duración SURRENDER |
+|---|---:|---:|
+| Mojarrita | 1600 ms | 3000 ms |
+| Dientudo | 1900 ms | 3500 ms |
+| Surubí | 2200 ms | 4000 ms |
+
+Oscilación provisional durante la rendición:
+- Posición: amplitud de 1.5 px y período de 2200 ms.
+- Orientación visual: amplitud de 0.05 rad y período de 2800 ms.
+
+Los tiempos son independientes de la escala individual. La amplitud de posición puede derivarse con la escala siguiendo el criterio de `COMFORT`.
+
+Todos estos valores deben quedar identificados como provisionales y ser fáciles de ajustar.
+
+## Integración técnica
+
+### 1. Configuración y datos
+
+- Reemplazar el `surrenderDuration: null` existente por una configuración estructurada para SURRENDER.
+- Exponer los parámetros necesarios mediante `deriveFishStats()`.
+- Agregar el estado temporal `transient.surrender` en `fishData.js`, con los campos que necesite la implementación: actividad, temporizador, duración, amenaza asociada y ancla de oscilación.
+- Mantener separados los datos temporales de los persistentes.
+
+### 2. FishAIController
+
+- Integrar la transición desde `updateEvasionState()` sin duplicar el sistema de evasión.
+- Utilizar los contactos `THREAT` visibles de `VisionSystem`.
+- No iniciar la rendición si el tiempo de resistencia no está configurado con un valor positivo o si no existe una amenaza visible.
+- Al comenzar SURRENDER, finalizar correctamente la evasión activa y limpiar sus temporizadores y boost, sin ejecutar una transición intermedia a `ROAM`.
+- Evitar que la detección continua del mismo depredador reactive `EVADE` inmediatamente mientras el pez está rendido.
+- Actualizar el temporizador de SURRENDER independientemente de la visibilidad de la amenaza, para respetar su duración fija.
+- Al terminar, consultar nuevamente las amenazas visibles y realizar la transición correspondiente.
+- Evitar que `COMFORT`, alimentación, caza o cardumen sobrescriban indebidamente el estado de rendición.
+- Mantener `EVADE` como estado de mayor prioridad.
+
+### 3. MovementController
+
+- Incorporar un método específico para el movimiento de rendición.
+- Mantener al pez prácticamente inmóvil mediante oscilaciones pequeñas, acotadas y sin deriva acumulada.
+- Incorporar oscilación visual de orientación sin modificar el rumbo interno (`heading`, `targetHeading` u `orientation`).
+- Respetar los límites del acuario.
+- Reiniciar correctamente la rotación visual y el ancla al salir de SURRENDER.
+- No reutilizar el estado `COMFORT`: son comportamientos distintos.
+
+### 4. Captura y dietas
+
+- No modificar `FISH_DIETS`, `canConsumeFish()` ni las reglas de CHASE/CHARGE.
+- Un pez en SURRENDER debe continuar siendo detectable y capturable por un depredador compatible.
+- La captura debe seguir requiriendo compatibilidad de dieta y contacto físico real.
+- No permitir que la rendición elimine peces ni otorgue consumo automáticamente.
+
+### 5. Prioridades
+
+Conservar el orden ya definido:
+
+`EVADE > SURRENDER > COMFORT > CHARGE > CHASE > APPROACH_PREY > SEEK_FOOD > ROAM`
+
+No modificar las prioridades de los demás estados.
+
+## Pruebas requeridas
+
+Verificar, como mínimo:
+
+1. Cada especie utiliza sus propios tiempos configurados.
+2. No se activa SURRENDER antes de completar la resistencia.
+3. Se activa cuando vence la resistencia y la amenaza sigue visible.
+4. No se activa si la amenaza deja de ser visible antes del disparador.
+5. SURRENDER mantiene su duración fija aunque la amenaza desaparezca.
+6. Al terminar, vuelve a EVADE si la amenaza continúa visible.
+7. Al terminar, vuelve a ROAM si no hay amenaza visible.
+8. Las oscilaciones son pequeñas, acotadas y no producen deriva.
+9. La rotación visual se reinicia correctamente.
+10. EVADE puede interrumpir cualquier comportamiento de menor prioridad.
+11. Un depredador compatible puede consumir físicamente un pez rendido.
+12. Un depredador incompatible no puede consumirlo.
+13. No se producen regresiones en COMFORT, cardumen, CHASE ni CHARGE.
+
+Ejecutar las pruebas automatizadas existentes y `npm run build`. Informar cuáles se ejecutaron realmente y sus resultados.
+
+## Documentación y cierre
+
+Actualizar:
+- `Documentation/CURRENT_STATE.md`
+- `Documentation/CHANGELOG.md`
+- `Documentation/TASKS.md`
+
+Informar archivos modificados, parámetros provisionales, pruebas ejecutadas y limitaciones detectadas.
+
+**No realizar commit ni push.**
+
+## Cierre de la Instrucción 11
+
+- Implementado `PROVISIONAL_FISH_VALUES.SURRENDER`, config `surrender` y `stats.surrender`; `surrenderDuration: null` reemplazado.
+- Agregado `transient.surrender` en `fishData.js`.
+- `FishAIController` integra transición desde evasión, ignora la misma amenaza durante rendición, permite interrupción por amenaza distinta, mantiene temporizador independiente y vuelve a `EVADE`/`ROAM` según amenaza visible.
+- `MovementController` agrega movimiento de rendición con oscilaciones acotadas, sin deriva y sin modificar rumbos; reinicia rotación y ancla al salir.
+- Pruebas ejecutadas: script Node ad-hoc de SURRENDER 16/16; COMFORT 10/10; cardumen 23/23; separación sin superposiciones ni salidas del acuario; captura/CHARGE 16/16; `cmd /c npm run build` correcto con advertencia de chunk >500 kB.
+- Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
+- Sin commit ni push.
+

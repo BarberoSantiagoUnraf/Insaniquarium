@@ -27,6 +27,10 @@ ull y valores provisionales identificados.
 - Preferencias de confort sin destinos fijos ni requisitos absolutos: la cercanía de compañeras favorece el descanso de la mojarrita, pero una mojarrita sola también descansa; el surubí no depende de sombras implementadas y el dientudo usa profundidad ratios solo como orientación. Si una preferencia no puede evaluarse, se permite descansar en la ubicación actual. Escondites y sombras quedan en `null` preparados para integración futura.
 - Durante el reposo, `MovementController.updateComfort()` oscila la posición alrededor de un ancla y la rotación visual de la forma con un movimiento sinusoidal acotado, sin modificar `transient.orientation`, `heading` ni `targetHeading`. Al salir de `COMFORT`, la rotación vuelve a cero.
 - Parámetros provisionales de confort centralizados en `PROVISIONAL_FISH_VALUES.COMFORT`: activity/rest 6000/3500 ms (mojarrita), 8000/4500 ms (surubí), 7000/4000 ms (dientudo); variación 0.7-1.3, oscilación posicional 2.5 px / 1800 ms, oscilación de orientación 0.08 rad / 2400 ms, paciencia de preferencia 0.4 y profundidad 0.6. Derivados en `stats.comfort` con escala individual aplicada a la amplitud posicional.
+- Estado `SURRENDER` implementado: un pez que permanece en `EVADE` durante su resistencia y mantiene visible un contacto `THREAT` entra en rendición sin medir distancia recorrida ni aplicar probabilidades. Se limpia la evasión activa sin transición intermedia a `ROAM`, se ignora al mismo depredador mientras dure la rendición y una amenaza distinta puede interrumpir con `EVADE`.
+- La rendición usa `transient.surrender` con actividad, temporizador, duración, amenaza asociada y ancla; su temporizador avanza aunque la amenaza deje de verse. Al finalizar vuelve a `EVADE` si hay una amenaza visible y a `ROAM` si no la hay, sin consumir al pez automáticamente.
+- `MovementController.updateSurrender()` mantiene al pez prácticamente inmóvil con oscilaciones acotadas de posición y rotación visual, sin deriva acumulada, sin modificar `heading`, `targetHeading` ni `transient.orientation`, y respetando los límites del acuario. Al salir se reinician rotación y ancla.
+- Parámetros provisionales de `PROVISIONAL_FISH_VALUES.SURRENDER`: resistencia en `EVADE` 1600 ms (mojarrita), 1900 ms (dientudo) y 2200 ms (surubí); duración 3000/3500/4000 ms; oscilación posicional 1.5 px / 2200 ms y oscilación visual 0.05 rad / 2800 ms. Los tiempos son independientes de la escala y la amplitud posicional se deriva con la escala individual.
 - Escala individual aplicada al tamaño visual de los peces.
 - Billetera inicial de 100 monedas con costos fijos: alimento 2, mojarrita 5 y surubí 20.
 - Contador de monedas actualizado en el HUD después de cada compra.
@@ -43,6 +47,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Verificación por simulación de movimiento real con varios pasos (180-220): separación de mojarritas iguales, superpuestas, agrupadas, con escalas 0.7/1.3 y cerca de los límites. Distancia mínima menos suma de radios en cada actualización: 8.44 px (aproximación), 91.00 px (superpuestas), 6.00 px (grupo de cinco), 6.01 px (escalas) y 6.07 px (límites); cero superposiciones y cero salidas del acuario en todos los pasos. Desplazamiento máximo por paso sin superposición previa: 0.99-2.10 px; el grupo se desplaza 56.21 px manteniendo la separación. EVADE prevalece y el cardumen se reanuda al finalizar.
 - Verificación COMFORT por script Node: 10/10 comprobaciones; mojarrita sola y acompañada descansan, surubí descansa sin sombras, dientudo descansa fuera de zona preferida, la preferencia acelera el reposo cuando hay información, posición acotada (paso máximo 0.15 px y desviación máxima 2.79 px), orientación oscila sin deriva, hambre y EVADE interrumpen, caza y cardumen se conservan.
 - Regresiones ejecutadas tras la corrección de COMFORT: cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
+- Verificación SURRENDER por script Node: 16/16 comprobaciones; tiempos por especie, independencia de escala, activación tras resistencia con amenaza visible, no activación sin amenaza, duración fija aunque la amenaza desaparezca, retorno a `EVADE`/`ROAM`, misma amenaza ignorada durante rendición, amenaza distinta que interrumpe, oscilaciones acotadas sin deriva, rotación reiniciada, captura compatible por contacto físico y rechazo de depredador incompatible.
+- Regresiones ejecutadas tras SURRENDER: COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 
 ## Pendiente
 
@@ -50,7 +56,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Implementar guardado real cuando exista el formato de partida.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.
-- Implementar rendición, crecimiento y balance usando la percepción; ajustar parámetros provisionales de hambre/chase/charge/evasión.
+- Implementar crecimiento y balance usando la percepción; ajustar parámetros provisionales de hambre/chase/charge/evasión.
+- Ajustar visualmente los parámetros provisionales de SURRENDER.
 - Definir valores definitivos de confort y conectar escondites/sombras reales cuando existan; la interrupción por hambre depende de configurar `HungerSystem`, hoy pendiente.
 - Ajustar visualmente los parámetros provisionales de confort.
 - Incorporar obstáculos/decoraciones reales con hitboxes en el área de juego.
