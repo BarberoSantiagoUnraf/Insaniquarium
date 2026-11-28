@@ -1,7 +1,11 @@
 ﻿import { BEHAVIOR_STATES } from './behaviorStates.js';
 import { VISION_CATEGORIES } from './visionTypes.js';
 import { GROWTH_INTAKE_RATIO, PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
-import { SPECIES } from '../config/constants.js';
+import { LIFE_STATES, SPECIES } from '../config/constants.js';
+
+function isFishAlive(fish) {
+  return fish?.persistent?.lifeState === LIFE_STATES.ALIVE;
+}
 
 function isValidNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
@@ -90,12 +94,13 @@ function getPreyTarget(fish, allFishes) {
 }
 
 export default class FishAIController {
-  constructor({ movementController, hungerSystem, feedingSystem, entityManager, growthSystem = null } = {}) {
+  constructor({ movementController, hungerSystem, feedingSystem, entityManager, growthSystem = null, onDeath = null } = {}) {
     this.movementController = movementController;
     this.hungerSystem = hungerSystem;
     this.feedingSystem = feedingSystem;
     this.entityManager = entityManager;
     this.growthSystem = growthSystem;
+    this.onDeath = onDeath;
   }
 
   update(delta, bounds, { foods = [], fishes = [] } = {}) {
@@ -103,8 +108,9 @@ export default class FishAIController {
       return;
     }
 
-    for (const entry of this.movementController.entries.values()) {
+    for (const entry of [...this.movementController.entries.values()]) {
       const fish = entry.fish;
+      if (!isFishAlive(fish)) continue;
       this.updateSurrenderState(entry, delta);
       this.updateEvasionState(entry, delta);
 
@@ -114,17 +120,21 @@ export default class FishAIController {
       }
 
       if (this.hungerSystem) {
-        this.hungerSystem.update(fish, delta, {
+        const hungerResult = this.hungerSystem.update(fish, delta, {
           isSeekingFood: fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD
             || fish.transient.behaviorState === BEHAVIOR_STATES.APPROACH_PREY
             || fish.transient.behaviorState === BEHAVIOR_STATES.CHASE
             || fish.transient.behaviorState === BEHAVIOR_STATES.CHARGE,
         });
+        if (hungerResult?.shouldDie && this.onDeath?.(fish)) {
+          continue;
+        }
       } else {
         fish.transient.isHungry = false;
         fish.transient.isSeekingFood = false;
       }
 
+      if (!isFishAlive(fish)) continue;
       const state = fish.transient.behaviorState;
       if (state === BEHAVIOR_STATES.EVADE) {
         this.movementController.updateEvade(entry, delta);
@@ -1004,7 +1014,7 @@ export default class FishAIController {
   }
 
   isValidPreyTarget(fish, targetFish) {
-    return Boolean(targetFish) && canConsumeFish(fish, targetFish);
+    return isFishAlive(fish) && isFishAlive(targetFish) && canConsumeFish(fish, targetFish);
   }
 
   getDistance(a, b) {
@@ -1095,6 +1105,87 @@ export default class FishAIController {
     charge.timer = 0;
     charge.duration = null;
     charge.targetId = null;
+  }
+
+  stopBehavior(fish) {
+    const state = fish.transient;
+    state.behaviorState = BEHAVIOR_STATES.ROAM;
+    state.isHungry = false;
+    state.isSeekingFood = false;
+    state.evasion.active = false;
+    state.evasion.timer = 0;
+    state.evasion.duration = 0;
+    state.evasion.threatId = null;
+    state.evasion.threatLastPosition = null;
+    state.evasion.boostActive = false;
+    state.evasion.boostTimer = 0;
+    state.evasion.boostCooldownTimer = 0;
+    state.surrender.active = false;
+    state.surrender.timer = 0;
+    state.surrender.duration = null;
+    state.surrender.threatId = null;
+    state.surrender.anchor = null;
+    state.feeding.targetId = null;
+    state.feeding.targetLastPosition = null;
+    state.prey.targetId = null;
+    state.prey.targetLastPosition = null;
+    state.chase.active = false;
+    state.chase.timer = 0;
+    state.chase.duration = null;
+    state.chase.targetId = null;
+    state.charge.active = false;
+    state.charge.timer = 0;
+    state.charge.duration = null;
+    state.charge.targetId = null;
+    state.charge.cooldownTimer = 0;
+    if (state.school) {
+      state.school.active = false;
+      state.school.joinProgress = 0;
+      state.school.companionIds = [];
+    }
+    if (state.comfort) {
+      state.comfort.phase = 'activity';
+      state.comfort.phaseElapsed = 0;
+      state.comfort.phaseDuration = null;
+      state.comfort.anchor = null;
+      state.comfort.interrupted = true;
+    }
+    state.vision?.contacts?.clear();
+  }
+
+  forgetFish(fishId) {
+    for (const entry of this.movementController?.entries?.values() ?? []) {
+      const state = entry.fish.transient;
+      if (state.evasion?.threatId === fishId) {
+        state.evasion.active = false;
+        state.evasion.threatId = null;
+        state.evasion.threatLastPosition = null;
+      }
+      if (state.surrender?.threatId === fishId) {
+        state.surrender.active = false;
+        state.surrender.threatId = null;
+        state.surrender.anchor = null;
+      }
+      if (state.feeding?.targetId === fishId) {
+        state.feeding.targetId = null;
+        state.feeding.targetLastPosition = null;
+      }
+      if (state.prey?.targetId === fishId) {
+        state.prey.targetId = null;
+        state.prey.targetLastPosition = null;
+      }
+      if (state.chase?.targetId === fishId) {
+        state.chase.active = false;
+        state.chase.targetId = null;
+      }
+      if (state.charge?.targetId === fishId) {
+        state.charge.active = false;
+        state.charge.targetId = null;
+      }
+      if (state.school?.companionIds) {
+        state.school.companionIds = state.school.companionIds.filter((id) => id !== fishId);
+      }
+    }
   }
 
   tryConsumePrey(fish, targetInfo) {

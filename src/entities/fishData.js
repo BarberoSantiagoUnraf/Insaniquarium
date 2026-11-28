@@ -1,6 +1,6 @@
 import { BEHAVIOR_STATES } from '../ai/behaviorStates.js';
 import { deriveFishStats, generateIndividualScale } from '../config/fishConfig.js';
-import { FISH_RULES, GROWTH_STAGES, SPECIES } from '../config/constants.js';
+import { FISH_RULES, GROWTH_STAGES, LIFE_STATES, SPECIES } from '../config/constants.js';
 
 function randomFloat(min, max) {
   return min + Math.random() * (max - min);
@@ -19,6 +19,7 @@ export function createFishData({ id, species, x, y }) {
       scale: generateIndividualScale(),
       instinct: randomInteger(FISH_RULES.INSTINCT.MIN, FISH_RULES.INSTINCT.MAX),
       growthProgress: 0,
+      lifeState: LIFE_STATES.ALIVE,
     },
     transient: {
       hunger: null,
@@ -83,6 +84,12 @@ export function createFishData({ id, species, x, y }) {
         duration: null,
         targetId: null,
         cooldownTimer: 0,
+      },
+      death: {
+        active: false,
+        elapsed: 0,
+        rotation: 0,
+        surfaceY: null,
       },
     },
     references: {

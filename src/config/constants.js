@@ -32,6 +32,11 @@ export const GROWTH_STAGES = Object.freeze({
   OLD: 'old',
 });
 
+export const LIFE_STATES = Object.freeze({
+  ALIVE: 'alive',
+  DYING: 'dying',
+});
+
 export const FISH_RULES = Object.freeze({
   SCALE: Object.freeze({ MIN: 0.7, MAX: 1.3 }),
   INSTINCT: Object.freeze({ MIN: 2, MAX: 8 }),

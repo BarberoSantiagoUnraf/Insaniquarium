@@ -17,6 +17,7 @@ import {
   FISH_TEXTURE,
   FOOD_RULES,
   HUD_HEIGHT_RATIO,
+  LIFE_STATES,
   SCENE_KEYS,
   SPECIES,
   TEXTURES,
@@ -47,6 +48,7 @@ export default class GameScene extends Phaser.Scene {
       feedingSystem: this.feedingSystem,
       entityManager: this.entities,
       growthSystem: this.growthSystem,
+      onDeath: (fish) => this.beginDeath(fish),
     });
     this.aiDependencies = createAiDependencies(this.entities);
     this.aiDependencies.movementController = this.movementController;
@@ -86,8 +88,10 @@ export default class GameScene extends Phaser.Scene {
     );
 
     this.background.setPosition(0, hudHeight).setDisplaySize(width, arenaHeight);
-    this.fish.setPosition(width / 2, hudHeight + arenaHeight / 2);
-    this.applyFishDisplaySize(this.initialFish, initialBaseWidth);
+    if (this.initialFish && this.fish) {
+      this.fish.setPosition(width / 2, hudHeight + arenaHeight / 2);
+      this.applyFishDisplaySize(this.initialFish, initialBaseWidth);
+    }
     this.arenaZone.setPosition(0, hudHeight).setSize(width, arenaHeight);
 
     this.entities.fishes.forEach((fish) => {
@@ -132,6 +136,7 @@ export default class GameScene extends Phaser.Scene {
       foods: this.foods,
       fishes: this.entities.fishes,
     });
+    this.updateDeathAnimations(delta);
     this.pruneDestroyedFishReferences();
 
     for (let index = this.foods.length - 1; index >= 0; index -= 1) {
@@ -249,12 +254,50 @@ export default class GameScene extends Phaser.Scene {
     this.scene.pause();
   }
 
+  beginDeath(fish) {
+    if (!fish || fish.persistent.lifeState !== LIFE_STATES.ALIVE) return false;
+    const entry = this.movementController.entries.get(fish.persistent.id);
+    if (!entry) return false;
+
+    fish.persistent.lifeState = LIFE_STATES.DYING;
+    this.fishAiController.stopBehavior(fish);
+    this.visionSystem.forgetFish(fish.persistent.id, this.entities.fishes);
+    this.movementController.beginDeath(entry, this.getArenaBounds().y);
+    return true;
+  }
+
+  updateDeathAnimations(delta) {
+    for (const entry of [...this.movementController.entries.values()]) {
+      const fish = entry.fish;
+      if (fish.persistent.lifeState !== LIFE_STATES.DYING) continue;
+      const reachedSurface = this.movementController.updateDeath(entry, delta, fish.stats.death);
+      if (reachedSurface) {
+        this.removeFish(fish.persistent.id);
+      }
+    }
+  }
+
+  removeFish(fishOrId) {
+    const fishId = typeof fishOrId === 'object' ? fishOrId?.persistent?.id : fishOrId;
+    const fish = this.entities.getFishById(fishId);
+    if (!fish) return false;
+
+    this.movementController.unregisterFish(fishId);
+    this.visionSystem.forgetFish(fishId, this.entities.fishes);
+    this.fishAiController.forgetFish(fishId);
+    const removed = this.entities.removeFish(fishId);
+    if (this.initialFish === fish) {
+      this.initialFish = null;
+      this.fish = null;
+    }
+    return Boolean(removed);
+  }
+
   pruneDestroyedFishReferences() {
     for (const fish of [...this.entities.fishes]) {
       const shape = fish.references.shape;
       if (shape && !shape.active) {
-        this.entities.removeFish(fish.persistent.id);
-        this.movementController.unregisterFish(fish.persistent.id);
+        this.removeFish(fish.persistent.id);
       }
     }
   }

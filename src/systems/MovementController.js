@@ -210,6 +210,58 @@ export default class MovementController {
     }
   }
 
+  beginDeath(entry, surfaceY) {
+    const death = entry.fish.transient.death;
+    if (!death || death.active) return false;
+    death.active = true;
+    death.elapsed = 0;
+    death.rotation = 0;
+    death.surfaceY = isFiniteNumber(surfaceY) ? surfaceY : 0;
+    const shape = entry.fish.references.shape;
+    if (shape) {
+      shape.rotation = 0;
+    }
+    return true;
+  }
+
+  updateDeath(entry, delta, deathConfig) {
+    const death = entry.fish.transient.death;
+    if (!death?.active) return false;
+    const shape = entry.fish.references.shape;
+    if (!shape) {
+      death.active = false;
+      return true;
+    }
+
+    const elapsed = Math.max(0, delta);
+    death.elapsed += elapsed;
+    const duration = isFiniteNumber(deathConfig?.rotationDuration) && deathConfig.rotationDuration > 0
+      ? deathConfig.rotationDuration
+      : 0;
+    const totalRotation = isFiniteNumber(deathConfig?.rotation) ? deathConfig.rotation : 0;
+    const progress = duration > 0 ? Math.min(1, death.elapsed / duration) : 1;
+    death.rotation = totalRotation * progress;
+    shape.rotation = death.rotation;
+
+    const speed = isFiniteNumber(deathConfig?.ascentSpeed) ? Math.max(0, deathConfig.ascentSpeed) : 0;
+    shape.y -= (speed * elapsed) / 1000;
+    if (shape.y <= death.surfaceY) {
+      shape.y = death.surfaceY;
+      death.active = false;
+      return true;
+    }
+    return false;
+  }
+
+  endDeath(entry) {
+    const death = entry.fish.transient.death;
+    if (!death) return;
+    death.active = false;
+    death.elapsed = 0;
+    death.rotation = 0;
+    death.surfaceY = null;
+  }
+
   beginEvade(entry, threatPosition) {
     entry.evadeHeadingSet = false;
     this.setEvadeHeading(entry, threatPosition);

@@ -2065,3 +2065,118 @@ Detenerse al terminar la implementación y esperar revisión.
 - Pruebas: script Node de crecimiento 18/18; datos/etapas OK; SURRENDER 16/16; COMFORT 10/10; cardumen 23/23; separación sin solapamientos ni salidas del acuario; captura/CHARGE 16/16.
 - Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
 - Limitación pendiente: sin pesos base definitivos, el crecimiento se detiene tras la primera evolución; no se modifica hambre, economía, HUD ni guardado.
+
+# Instrucción — Etapa 13: Hambre y supervivencia (muerte de peces)
+
+## Objetivo
+
+Completar el sistema de supervivencia para que un pez muera cuando se agote su temporizador, ejecute una animación de ascenso y sea eliminado definitivamente.
+
+Trabajar sobre la arquitectura y el código existentes. No reescribir los sistemas de hambre, alimentación, IA o movimiento.
+
+## 1. Temporizador de supervivencia
+
+Modificar `HungerSystem`:
+
+- El temporizador comienza cuando el hambre alcanza `hungerSeekThreshold`.
+- Una vez iniciado, avanza continuamente, independientemente del estado de comportamiento del pez.
+- No debe depender de `isSeekingFood`.
+- Al consumir alimento correctamente, el temporizador se reinicia.
+- Si después de recuperarse el pez continúa por debajo del umbral de búsqueda, el temporizador vuelve a avanzar.
+- Si recupera suficiente hambre para superar el umbral, permanece inactivo hasta que vuelva a alcanzarlo.
+- Cuando alcanza `survivalMaxDuration`, informa que el pez debe morir.
+
+Mantener la validación actual de parámetros. Si la configuración de hambre o supervivencia es `null` o inválida, el sistema correspondiente permanece inactivo.
+
+## 2. Estado de muerte
+
+Representar la muerte mediante un estado de ciclo de vida independiente de `behaviorState`.
+
+- Un pez vivo puede pasar a muerto una sola vez.
+- La transición es irreversible desde el agotamiento del temporizador.
+- El estado de muerte debe prevalecer sobre todos los comportamientos de IA.
+- Un pez muerto no puede alimentarse, cazar, evadir amenazas, participar del cardumen ni cambiar de comportamiento.
+- No debe poder ser consumido como presa durante la animación.
+- No agregar `DEAD` a `behaviorStates.js`: la muerte no es un comportamiento, sino un estado terminal de la entidad.
+
+## 3. Animación de muerte
+
+Implementar la animación utilizando el sprite existente.
+
+Al comenzar la muerte:
+
+- Interrumpir inmediatamente el movimiento y la IA habituales.
+- Detener cualquier temporizador o comportamiento que ya no corresponda.
+- Iniciar simultáneamente el giro y el ascenso.
+
+Parámetros provisionales centralizados:
+
+- Rotación total: 180 grados.
+- Duración del giro: 700 ms.
+- Velocidad de ascenso: 35 píxeles por segundo.
+
+El pez debe girar gradualmente mientras asciende, hasta quedar panza arriba. El giro no debe repetirse ni acumular rotación indefinidamente.
+
+El ascenso debe ser vertical y continuar hasta alcanzar la superficie del acuario. No debe quedar limitado por la restricción habitual de movimiento que impide salir del área de juego.
+
+## 4. Eliminación definitiva
+
+Cuando el pez alcance la superficie:
+
+- Eliminar su sprite.
+- Retirarlo de `EntityManager`.
+- Retirarlo de `MovementController`.
+- Evitar que queden referencias activas en los sistemas de IA o visión.
+
+La eliminación debe ocurrir una sola vez y no debe dejar referencias inválidas.
+
+No implementar un sistema general de ciclo de vida de entidades ni modificar la gestión de alimentos.
+
+## 5. Integración
+
+Revisar especialmente:
+
+- `HungerSystem.js`
+- `FishAIController.js`
+- `MovementController.js`
+- `GameScene.js`
+- `EntityManager.js`
+- `fishData.js`
+- `fishConfig.js`
+
+Mantener las responsabilidades existentes. La animación debe utilizar el controlador de movimiento o una responsabilidad específica bien delimitada, sin mezclarla con los comportamientos habituales.
+
+No modificar las reglas de crecimiento, dietas, caza, evasión, COMFORT, SURRENDER ni cardumen, salvo los controles necesarios para impedir interacciones con peces muertos.
+
+Mantener los valores de hambre y supervivencia actualmente en `null`. No inventar valores de balance ni activar artificialmente el sistema.
+
+## 6. Pruebas y validación
+
+Comprobar al menos:
+
+1. El temporizador comienza al alcanzar el umbral de hambre.
+2. Avanza durante ROAM, SEEK_FOOD, EVADE, COMFORT y SURRENDER.
+3. No se reinicia por cambiar de comportamiento.
+4. Se reinicia únicamente al consumir alimento correctamente.
+5. Si el pez continúa hambriento después de comer, vuelve a acumular supervivencia.
+6. Si recupera suficiente hambre, el temporizador queda inactivo.
+7. Al agotarse, la muerte comienza inmediatamente y no puede revertirse.
+8. El pez deja de participar en IA, visión, alimentación y caza.
+9. El giro alcanza exactamente 180 grados.
+10. El ascenso continúa hasta la superficie, incluso si el giro ya terminó.
+11. El pez se elimina correctamente al alcanzar la superficie.
+12. No quedan referencias ni entradas residuales.
+13. Los parámetros `null` mantienen el sistema inactivo.
+14. No se producen regresiones en los sistemas existentes.
+
+Ejecutar las pruebas disponibles y `npm run build`. Informar cuáles se ejecutaron realmente y sus resultados.
+
+## Restricciones
+
+- No realizar commits.
+- No modificar documentación ajena a esta implementación.
+- No avanzar a la etapa 14.
+- No implementar mecánicas de consumo de cadáveres.
+- No introducir valores de balance adicionales.
+
+Al finalizar, presentar archivos modificados, responsabilidades implementadas, pruebas ejecutadas y posibles problemas pendientes. Esperar revisión antes de realizar cualquier otra tarea.

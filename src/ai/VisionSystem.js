@@ -1,5 +1,11 @@
 ﻿import { canConsumeBaseFood, canConsumeFish } from '../config/fishConfig.js';
+import { LIFE_STATES } from '../config/constants.js';
 import { VISION_CATEGORIES, VISION_FIELD } from './visionTypes.js';
+
+function isFishAlive(fish) {
+  return fish?.persistent?.lifeState === LIFE_STATES.ALIVE;
+}
+
 
 function normalizeAngle(angle) {
   let normalized = angle;
@@ -27,6 +33,7 @@ function isWithinVisionCone(fish, targetX, targetY, range) {
 }
 
 function classifyFish(observer, target) {
+  if (!isFishAlive(observer) || !isFishAlive(target)) return null;
   if (observer.persistent.id === target.persistent.id) {
     return null;
   }
@@ -45,6 +52,10 @@ function classifyFish(observer, target) {
 export default class VisionSystem {
   update({ fishes, foods, delta }) {
     for (const fish of fishes) {
+      if (!isFishAlive(fish)) {
+        fish.transient.vision?.contacts?.clear();
+        continue;
+      }
       this.updateFishVision(fish, fishes, foods, delta);
     }
   }
@@ -136,6 +147,13 @@ export default class VisionSystem {
     }
 
     vision.contacts = nextContacts;
+  }
+
+  forgetFish(fishId, fishes) {
+    const key = this.entityKey('fish', fishId);
+    for (const fish of fishes) {
+      fish.transient.vision?.contacts?.delete(key);
+    }
   }
 
   getVisibleByCategory(fish, category) {

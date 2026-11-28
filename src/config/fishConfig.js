@@ -107,6 +107,11 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     OSCILLATION: Object.freeze({ amplitude: 1.5, period: 2200 }),
     ORIENTATION_OSCILLATION: Object.freeze({ amplitude: 0.05, period: 2800 }),
   }),
+  DEATH: Object.freeze({
+    ROTATION: Math.PI,
+    ROTATION_DURATION: 700,
+    ASCENT_SPEED: 35,
+  }),
 });
 
 export const GROWTH_STAGE_ORDER = Object.freeze([
@@ -248,6 +253,11 @@ function createSpeciesConfig(species) {
     survival: {
       maxDuration: null,
     },
+    death: {
+      rotation: PROVISIONAL_FISH_VALUES.DEATH.ROTATION,
+      rotationDuration: PROVISIONAL_FISH_VALUES.DEATH.ROTATION_DURATION,
+      ascentSpeed: PROVISIONAL_FISH_VALUES.DEATH.ASCENT_SPEED,
+    },
   };
 }
 
@@ -356,5 +366,6 @@ export function deriveFishStats(species, scale, growthStage) {
     hungerSeekThreshold: config.hunger.seekThreshold,
     hungerRecoveryAmount: config.hunger.recoveryAmount,
     survivalMaxDuration: config.survival.maxDuration,
+    death: config.death ? { ...config.death } : null,
   };
 }

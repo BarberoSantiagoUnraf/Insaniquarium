@@ -1,4 +1,9 @@
 ﻿import { canConsumeBaseFood, GROWTH_INTAKE_RATIO } from '../config/fishConfig.js';
+import { LIFE_STATES } from '../config/constants.js';
+
+function isFishAlive(fish) {
+  return fish?.persistent?.lifeState === LIFE_STATES.ALIVE;
+}
 
 export default class FeedingSystem {
   constructor({ distance = 18, growthSystem = null } = {}) {
@@ -7,7 +12,7 @@ export default class FeedingSystem {
   }
 
   findConsumableTarget(fish) {
-    if (!canConsumeBaseFood(fish)) return null;
+    if (!isFishAlive(fish) || !canConsumeBaseFood(fish)) return null;
     const contacts = fish.transient.vision?.contacts;
     if (!contacts) return null;
 
@@ -22,7 +27,7 @@ export default class FeedingSystem {
   }
 
   tryConsume(fish, foods, hungerSystem) {
-    if (!canConsumeBaseFood(fish)) {
+    if (!isFishAlive(fish) || !canConsumeBaseFood(fish)) {
       return { consumed: false, reason: 'incompatible' };
     }
 
