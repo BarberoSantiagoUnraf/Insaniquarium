@@ -23,6 +23,9 @@ ull y valores provisionales identificados.
 - Mapa de responsabilidades y dependencias de los sistemas de IA; FishAIController, MovementController y VisionSystem implementados para ROAM/percepción.
 - Cardumen exclusivo de mojarritas dentro de `ROAM`: reutiliza contactos COMPANION de VisionSystem, cohesión hacia el centro de compañeros visibles, separación por radios efectivos con resolución inmediata de penetración al cierre de la actualización, respiración determinista por par e incorporación gradual. La corrección se limita a los límites del acuario; `EVADE` conserva su prioridad y el cardumen puede reanudarse al finalizar.
 - Parámetros provisionales del cardumen centralizados en `PROVISIONAL_FISH_VALUES.SCHOOL`: `cohesionDistance` 110, `separationMargin` 6, `cohesionWeight` 1, `separationWeight` 2.2, `inertiaWeight` 0.6 y `joinDuration` 900 ms; pendientes de ajuste visual.
+- Estado `COMFORT` implementado: ciclos individuales alternan actividad y reposo con duraciones aleatorias independientes; el reposo usa `MovementController.updateComfort()` con oscilación acotada alrededor de un ancla, sin `ROAM` y sin deriva acumulada. Hambre, presas y `EVADE` pueden interrumpirlo; el alimento se ignora mientras no haya hambre.
+- Preferencias de confort sin destinos fijos: mojarrita requiere compañeros visibles, surubí no depende de sombras implementadas y dientudo usa profundidad ratios. Escondites y sombras quedan en `null` preparados para integración futura.
+- Parámetros provisionales de confort centralizados en `PROVISIONAL_FISH_VALUES.COMFORT`: activity/rest 6000/3500 ms (mojarrita), 8000/4500 ms (surubí), 7000/4000 ms (dientudo); variación 0.7-1.3, oscilación 2.5 px / 1800 ms, profundidad 0.6. Derivados en `stats.comfort` con escala individual aplicada a la amplitud.
 - Escala individual aplicada al tamaño visual de los peces.
 - Billetera inicial de 100 monedas con costos fijos: alimento 2, mojarrita 5 y surubí 20.
 - Contador de monedas actualizado en el HUD después de cada compra.
@@ -36,7 +39,9 @@ pm run build ejecutado correctamente.
 - Verificación por script Node: detección de presa/alimento en cono frontal, pérdida de contacto conserva última posición y 
 ecoveryTimer, contacto expira al vencer temporizador.
 - Verificación por cálculo: velocidad habitual derivada inversamente proporcional a la escala (mojarrita scale 1.3 -> 47.69, scale 0.7 -> 88.57).
-- Verificación por simulación de movimiento real con varios pasos (180-220): separación de mojarritas iguales, superpuestas, agrupadas, con escalas 0.7/1.3 y cerca de los límites. Distancia mínima menos suma de radios en cada actualización: 8.44 px (aproximación), 91.00 px (superpuestas), 6.00 px (grupo de cinco), 6.01 px (escalas) y 6.06 px (límites); cero superposiciones y cero salidas del acuario en todos los pasos. Desplazamiento máximo por paso sin superposición previa: 0.99-2.10 px; el grupo se desplaza 56.50 px manteniendo la separación. EVADE prevalece y el cardumen se reanuda al finalizar.
+- Verificación por simulación de movimiento real con varios pasos (180-220): separación de mojarritas iguales, superpuestas, agrupadas, con escalas 0.7/1.3 y cerca de los límites. Distancia mínima menos suma de radios en cada actualización: 8.44 px (aproximación), 91.00 px (superpuestas), 6.00 px (grupo de cinco), 6.01 px (escalas) y 6.07 px (límites); cero superposiciones y cero salidas del acuario en todos los pasos. Desplazamiento máximo por paso sin superposición previa: 0.99-2.10 px; el grupo se desplaza 56.21 px manteniendo la separación. EVADE prevalece y el cardumen se reanuda al finalizar.
+- Verificación COMFORT por script Node: 10/10 comprobaciones; alternancia y ciclos independientes, reposo con paso máximo 0.15 px y desviación máxima 2.79 px desde el ancla, preferencias por compañero y profundidad, hambre alta ignora alimento visible, umbral de hambre interrumpe, EVADE interrumpe, caza desde COMFORT y cardumen se conserva tras el reposo.
+- Regresiones ejecutadas tras COMFORT: cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 
 ## Pendiente
 
@@ -44,7 +49,9 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Implementar guardado real cuando exista el formato de partida.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.
-- Implementar confort, rendición, crecimiento y balance usando la percepción; ajustar parámetros provisionales de hambre/chase/charge/evasión.
+- Implementar rendición, crecimiento y balance usando la percepción; ajustar parámetros provisionales de hambre/chase/charge/evasión.
+- Definir valores definitivos de confort y conectar escondites/sombras reales cuando existan; la interrupción por hambre depende de configurar `HungerSystem`, hoy pendiente.
+- Ajustar visualmente los parámetros provisionales de confort.
 - Incorporar obstáculos/decoraciones reales con hitboxes en el área de juego.
 - Ajustar valores provisionales de movimiento/visión tras pruebas visuales.
 - Ajustar visualmente los parámetros provisionales del cardumen.

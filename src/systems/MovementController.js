@@ -124,6 +124,33 @@ export default class MovementController {
     this.constrainToBounds(entry);
   }
 
+  updateComfort(entry, comfort, elapsed) {
+    const fish = entry.fish;
+    const shape = fish.references.shape;
+    const oscillation = comfort?.oscillation;
+    if (!shape || !isFiniteNumber(oscillation?.amplitude) || !isFiniteNumber(oscillation?.period) || oscillation.period <= 0) {
+      return;
+    }
+
+    const comfortState = fish.transient.comfort;
+    if (!comfortState.anchor) {
+      const limits = this.getBounds(entry);
+      comfortState.anchor = {
+        x: Math.min(limits.maxX, Math.max(limits.minX, shape.x)),
+        y: Math.min(limits.maxY, Math.max(limits.minY, shape.y)),
+      };
+    }
+
+    const phase = (elapsed / oscillation.period) * Math.PI * 2;
+    const limits = this.getBounds(entry);
+    shape.x = Math.min(limits.maxX, Math.max(limits.minX, comfortState.anchor.x + Math.sin(phase) * oscillation.amplitude));
+    shape.y = Math.min(
+      limits.maxY,
+      Math.max(limits.minY, comfortState.anchor.y + Math.cos(phase * 0.7) * oscillation.amplitude * 0.5),
+    );
+    this.syncFish(entry);
+  }
+
   beginEvade(entry, threatPosition) {
     entry.evadeHeadingSet = false;
     this.setEvadeHeading(entry, threatPosition);

@@ -57,6 +57,13 @@ export function createFishData({ id, species, x, y }) {
             companionIds: [],
           }
         : null,
+      comfort: {
+        phase: 'activity',
+        phaseElapsed: 0,
+        phaseDuration: null,
+        anchor: null,
+        interrupted: false,
+      },
       chase: {
         active: false,
         timer: 0,

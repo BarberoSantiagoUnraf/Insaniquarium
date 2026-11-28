@@ -18,6 +18,11 @@ function isPositiveNumber(value) {
   return isValidNumber(value) && value > 0;
 }
 
+const COMFORT_PHASES = Object.freeze({
+  ACTIVITY: 'activity',
+  REST: 'rest',
+});
+
 function getEvasionChance(instinct) {
   const mapping = PROVISIONAL_FISH_VALUES.EVASION_INSTINCT_CHANCE;
   if (typeof mapping === 'function') {
@@ -101,7 +106,7 @@ export default class FishAIController {
       const fish = entry.fish;
       this.updateEvasionState(entry, delta);
 
-      this.updateBehaviorState(fish, fishes);
+      this.updateBehaviorState(fish, fishes, delta);
       if (fish.transient.charge?.cooldownTimer > 0) {
         fish.transient.charge.cooldownTimer = Math.max(0, fish.transient.charge.cooldownTimer - delta);
       }
@@ -199,6 +204,11 @@ export default class FishAIController {
         continue;
       }
 
+      if (state === BEHAVIOR_STATES.COMFORT) {
+        this.movementController.updateComfort(entry, fish.stats.comfort, fish.transient.comfort.phaseElapsed);
+        continue;
+      }
+
       if (state === BEHAVIOR_STATES.ROAM) {
         this.movementController.updateRoam(entry, delta, this.getSchoolHeading(fish, fishes, entry, delta));
       }
@@ -232,6 +242,12 @@ export default class FishAIController {
         candidate.shape.x = Math.min(limits.maxX, Math.max(limits.minX, candidate.shape.x + offset.x));
         candidate.shape.y = Math.min(limits.maxY, Math.max(limits.minY, candidate.shape.y + offset.y));
         this.movementController.syncFish(candidate.entry);
+        if (candidate.fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
+          candidate.fish.transient.comfort.anchor = {
+            x: candidate.shape.x,
+            y: candidate.shape.y,
+          };
+        }
       }
     }
   }
@@ -240,7 +256,8 @@ export default class FishAIController {
     const candidates = [];
     for (const entry of this.movementController.entries.values()) {
       const fish = entry.fish;
-      if (fish.transient.behaviorState !== BEHAVIOR_STATES.ROAM || !this.canSchool(fish)) continue;
+      const state = fish.transient.behaviorState;
+      if ((state !== BEHAVIOR_STATES.ROAM && state !== BEHAVIOR_STATES.COMFORT) || !this.canSchool(fish)) continue;
       const shape = fish.references?.shape;
       const radius = this.getFishRadius(fish);
       const config = fish.stats.school;
@@ -286,14 +303,38 @@ export default class FishAIController {
     return { x, y };
   }
 
-  updateBehaviorState(fish, fishes) {
+  updateBehaviorState(fish, fishes, delta) {
     const state = fish.transient.behaviorState;
     const protectedStates = new Set([
       BEHAVIOR_STATES.EVADE,
       BEHAVIOR_STATES.SURRENDER,
-      BEHAVIOR_STATES.COMFORT,
       BEHAVIOR_STATES.CHARGE,
     ]);
+
+    if (state === BEHAVIOR_STATES.COMFORT) {
+      if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
+        this.endComfort(fish);
+        this.clearFeedingTarget(fish);
+        fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
+        fish.transient.isSeekingFood = true;
+        if (this.canStartChase(fish, fishes)) {
+          this.startChase(fish);
+        }
+        return;
+      }
+      if (this.canSeekFood(fish)) {
+        this.endComfort(fish);
+        this.clearFeedingTarget(fish);
+        fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
+        fish.transient.isSeekingFood = true;
+        return;
+      }
+      this.advanceComfortCycle(fish, delta);
+      if (fish.transient.comfort.phase !== COMFORT_PHASES.REST) {
+        this.endComfort(fish);
+      }
+      return;
+    }
 
     if (protectedStates.has(state)) {
       return;
@@ -370,6 +411,115 @@ export default class FishAIController {
       this.clearChase(fish);
       fish.transient.isSeekingFood = false;
       fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    }
+
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.ROAM && this.shouldStartComfort(fish, fishes, delta)) {
+      this.startComfort(fish);
+    }
+  }
+
+  isComfortConfigured(fish) {
+    const comfort = fish.stats?.comfort;
+    const variance = comfort?.durationVariance;
+    return isPositiveNumber(comfort?.activityDuration)
+      && isPositiveNumber(comfort?.restDuration)
+      && isPositiveNumber(comfort?.oscillation?.amplitude)
+      && isPositiveNumber(comfort?.oscillation?.period)
+      && isValidNumber(variance?.min)
+      && isValidNumber(variance?.max)
+      && variance.min <= variance.max;
+  }
+
+  getRandomComfortDuration(fish, phase) {
+    const comfort = fish.stats.comfort;
+    const variance = comfort.durationVariance;
+    const base = phase === COMFORT_PHASES.REST ? comfort.restDuration : comfort.activityDuration;
+    return base * (variance.min + Math.random() * (variance.max - variance.min));
+  }
+
+  advanceComfortCycle(fish, delta) {
+    if (!this.isComfortConfigured(fish)) return false;
+    const comfort = fish.transient.comfort;
+    if (!isPositiveNumber(comfort.phaseDuration)) {
+      comfort.phase = Math.random() < 0.35 ? COMFORT_PHASES.REST : COMFORT_PHASES.ACTIVITY;
+      comfort.phaseDuration = this.getRandomComfortDuration(fish, comfort.phase);
+      comfort.phaseElapsed = Math.random() * comfort.phaseDuration;
+    }
+
+    comfort.phaseElapsed += delta;
+    if (comfort.phaseElapsed >= comfort.phaseDuration) {
+      comfort.phase = comfort.phase === COMFORT_PHASES.REST ? COMFORT_PHASES.ACTIVITY : COMFORT_PHASES.REST;
+      comfort.phaseElapsed = 0;
+      comfort.phaseDuration = this.getRandomComfortDuration(fish, comfort.phase);
+      comfort.anchor = null;
+    }
+    return true;
+  }
+
+  isComfortPlaceAcceptable(fish, fishes, bounds) {
+    const preference = fish.stats?.comfort?.preference;
+    const shape = fish.references?.shape;
+    if (!preference || !shape) return false;
+
+    if (fish.persistent.species === SPECIES.MOJARRITA) {
+      const contacts = fish.transient.vision?.contacts;
+      if (!contacts || !isPositiveNumber(preference.companionCount)) return false;
+      let companions = 0;
+      for (const contact of contacts.values()) {
+        if (!contact.visible || contact.category !== VISION_CATEGORIES.COMPANION) continue;
+        if (!isValidNumber(contact.distance) || contact.distance > preference.companionDistance) continue;
+        companions += 1;
+      }
+      return companions >= preference.companionCount;
+    }
+
+    if (fish.persistent.species === SPECIES.SURUBI) {
+      return preference.shadeZones === null;
+    }
+
+    if (fish.persistent.species === SPECIES.DIENTUDO) {
+      if (!isValidNumber(preference.depthRatio) || !bounds) return true;
+      return shape.y >= bounds.y + bounds.height * preference.depthRatio;
+    }
+
+    return false;
+  }
+
+  shouldStartComfort(fish, fishes, delta) {
+    if (!this.advanceComfortCycle(fish, delta)) return false;
+    if (fish.transient.comfort.phase !== COMFORT_PHASES.REST) return false;
+    const bounds = this.movementController.entries.get(fish.persistent.id)?.bounds;
+    return this.isComfortPlaceAcceptable(fish, fishes, bounds);
+  }
+
+  startComfort(fish) {
+    fish.transient.behaviorState = BEHAVIOR_STATES.COMFORT;
+    fish.transient.isSeekingFood = false;
+    fish.transient.comfort.interrupted = false;
+    fish.transient.comfort.anchor = null;
+  }
+
+  endComfort(fish) {
+    const comfort = fish.transient.comfort;
+    comfort.anchor = null;
+    comfort.interrupted = false;
+    comfort.phase = COMFORT_PHASES.ACTIVITY;
+    comfort.phaseElapsed = 0;
+    comfort.phaseDuration = this.isComfortConfigured(fish)
+      ? this.getRandomComfortDuration(fish, COMFORT_PHASES.ACTIVITY)
+      : null;
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
+      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    }
+    fish.transient.isSeekingFood = false;
+  }
+
+  suspendComfort(fish) {
+    const comfort = fish.transient.comfort;
+    if (!comfort) return;
+    comfort.anchor = null;
+    if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
+      comfort.interrupted = true;
     }
   }
 
@@ -704,6 +854,7 @@ export default class FishAIController {
     this.clearPreyTarget(fish);
     this.clearFeedingTarget(fish);
     this.clearSchool(fish);
+    this.suspendComfort(fish);
     fish.transient.behaviorState = BEHAVIOR_STATES.EVADE;
     evasion.active = true;
     evasion.timer = 0;

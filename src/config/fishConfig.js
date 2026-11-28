@@ -44,6 +44,29 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     inertiaWeight: 0.6,
     joinDuration: 900,
   }),
+  COMFORT: Object.freeze({
+    ACTIVITY_DURATION: Object.freeze({
+      [SPECIES.MOJARRITA]: 6000,
+      [SPECIES.SURUBI]: 8000,
+      [SPECIES.DIENTUDO]: 7000,
+    }),
+    REST_DURATION: Object.freeze({
+      [SPECIES.MOJARRITA]: 3500,
+      [SPECIES.SURUBI]: 4500,
+      [SPECIES.DIENTUDO]: 4000,
+    }),
+    DURATION_VARIANCE: Object.freeze({ min: 0.7, max: 1.3 }),
+    OSCILLATION: Object.freeze({ amplitude: 2.5, period: 1800 }),
+    PREFERENCE: Object.freeze({
+      [SPECIES.MOJARRITA]: Object.freeze({
+        companionCount: 1,
+        companionDistance: 160,
+        hidingZones: null,
+      }),
+      [SPECIES.SURUBI]: Object.freeze({ shadeZones: null }),
+      [SPECIES.DIENTUDO]: Object.freeze({ depthRatio: 0.6 }),
+    }),
+  }),
 });
 
 export const GROWTH_STAGE_ORDER = Object.freeze([
@@ -160,7 +183,13 @@ function createSpeciesConfig(species) {
     evadeDuration: PROVISIONAL_FISH_VALUES.EVASION_DURATION_BASE[species],
     school: species === SPECIES.MOJARRITA ? { ...PROVISIONAL_FISH_VALUES.SCHOOL } : null,
     maxChaseDuration: null,
-    comfortDuration: null,
+    comfort: {
+      activityDuration: PROVISIONAL_FISH_VALUES.COMFORT.ACTIVITY_DURATION[species],
+      restDuration: PROVISIONAL_FISH_VALUES.COMFORT.REST_DURATION[species],
+      durationVariance: { ...PROVISIONAL_FISH_VALUES.COMFORT.DURATION_VARIANCE },
+      oscillation: { ...PROVISIONAL_FISH_VALUES.COMFORT.OSCILLATION },
+      preference: { ...PROVISIONAL_FISH_VALUES.COMFORT.PREFERENCE[species] },
+    },
     surrenderDuration: null,
     baseWeightByStage: { ...PROVISIONAL_FISH_VALUES.BASE_WEIGHT_BY_STAGE },
     hunger: {
@@ -233,6 +262,18 @@ export function deriveFishStats(species, scale, growthStage) {
     ),
     chargeMaxDuration: FISH_DERIVATION.scaledValue(config.charge?.maxDuration ?? null, scale),
     chargeCooldown: config.charge?.cooldown ?? null,
+    comfort: config.comfort
+      ? {
+          activityDuration: config.comfort.activityDuration,
+          restDuration: config.comfort.restDuration,
+          durationVariance: { ...config.comfort.durationVariance },
+          oscillation: {
+            amplitude: FISH_DERIVATION.scaledValue(config.comfort.oscillation.amplitude, scale),
+            period: config.comfort.oscillation.period,
+          },
+          preference: { ...config.comfort.preference },
+        }
+      : null,
     hungerMax: config.hunger.max,
     hungerDecayInterval: config.hunger.decayInterval,
     hungerSeekThreshold: config.hunger.seekThreshold,

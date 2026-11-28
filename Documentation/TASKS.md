@@ -1538,3 +1538,99 @@ La prueba debe demostrar que no hay superposición durante el movimiento normal 
 - Verificación final (distancia mínima menos suma de radios en cada actualización, 180-220 pasos): aproximación 8.44 px, superpuestas 91.00 px, grupo 6.00 px, escalas 0.7/1.3 6.01 px y límites 6.06 px. Cero superposiciones y cero salidas del acuario en todos los pasos, incluido el primero; el grupo se desplaza 56.50 px sin perder separación.
 - Movimiento natural: desplazamiento máximo por paso sin superposición previa 0.99-2.10 px; la corrección de penetraciones iniciales se concentra en el primer paso. `EVADE` sigue prioritario; regresiones instrucción 09 23/23, instrucción 08 16/16; `cmd /c npm run build` OK.
 
+# Instrucción 10 – Implementación del estado COMFORT
+
+Implementar el comportamiento `COMFORT` para los peces, respetando la arquitectura actual del sistema de IA.
+
+## Objetivo
+
+Evitar que los peces estén en movimiento constante. Cada pez debe alternar naturalmente entre períodos de actividad y reposo, generando momentos de calma en el acuario.
+
+## Comportamiento requerido
+
+### 1. Alternancia entre actividad y reposo
+- Cada pez debe tener su propio ciclo, independiente del resto.
+- Alternar períodos variables de movimiento y reposo.
+- Evitar que todos los peces entren en reposo o lo abandonen simultáneamente.
+- Utilizar el mecanismo de aleatoriedad y configuración que ya emplea el proyecto.
+- No introducir valores arbitrarios sin revisar primero las convenciones existentes.
+
+### 2. Búsqueda de una zona de confort
+- Las preferencias de cada especie deben orientar dónde prefiere descansar.
+- No establecer una posición exacta ni un destino obligatorio.
+- El pez no debe recorrer continuamente el acuario intentando alcanzar una ubicación ideal.
+- Si se encuentra en una posición razonablemente cómoda, puede comenzar a descansar allí.
+
+Preferencias previstas:
+- Mojarrita: proximidad a otras mojarritas y escondites.
+- Surubí: zonas de sombra.
+- Dientudo: zonas profundas.
+
+Si alguna preferencia depende de elementos del acuario que todavía no están implementados, no inventar sistemas ni dependencias nuevas. Mantener esa preferencia preparada para su integración futura.
+
+### 3. Reposo
+- Durante `COMFORT`, el pez debe permanecer prácticamente en el mismo lugar.
+- Permitir pequeñas oscilaciones de posición y orientación para simular que sigue flotando.
+- Estas oscilaciones no deben producir desplazamientos significativos ni acumular deriva.
+- No utilizar el movimiento habitual de `ROAM` durante el reposo.
+
+### 4. Interrupciones
+El reposo debe interrumpirse cuando aparezca una necesidad prioritaria:
+
+- Si el pez alcanza el umbral de hambre, debe abandonar `COMFORT` y continuar con el comportamiento de búsqueda de alimento.
+- Si corresponde iniciar una conducta de caza, debe poder hacerlo.
+- Si detecta una amenaza, `EVADE` debe prevalecer inmediatamente.
+- Al finalizar la interrupción, el pez debe poder retomar su ciclo normal sin perder su funcionamiento.
+
+**Importante:** si el pez no tiene hambre, debe ignorar el alimento detectado durante el reposo. No debe abandonar `COMFORT` simplemente porque haya comida disponible.
+
+## Integración técnica
+
+- Implementar `COMFORT` dentro de `FishAIController`, siguiendo el diseño actual de estados.
+- Reutilizar `MovementController`, `VisionSystem` y los sistemas existentes cuando corresponda.
+- Mantener separados el comportamiento de reposo y el movimiento habitual.
+- Respetar las prioridades existentes, ajustando únicamente lo estrictamente necesario para que hambre y amenazas puedan interrumpir el reposo.
+- No duplicar lógica de hambre, alimentación, visión o evasión.
+- No modificar el comportamiento de cardumen de las mojarritas fuera de lo necesario para integrarlo con `COMFORT`.
+
+## Restricciones
+
+No implementar en esta instrucción:
+- `SURRENDER`.
+- Nuevas mecánicas de crecimiento.
+- Nuevos sistemas de obstáculos, sombras o escondites.
+- Cambios en las dietas o parámetros de caza.
+- Modificaciones generales al comportamiento de `ROAM`.
+- Cambios en otras especies que no sean necesarios para integrar el nuevo estado.
+
+## Verificación
+
+Comprobar mediante pruebas que:
+
+1. Los peces alternan entre movimiento y reposo.
+2. Los ciclos son independientes y no están sincronizados.
+3. Durante el reposo, las oscilaciones no producen desplazamiento significativo.
+4. Las preferencias de especie orientan el descanso sin exigir posiciones exactas.
+5. Un pez sin hambre ignora el alimento durante el reposo.
+6. Al alcanzar el umbral de hambre, abandona el reposo.
+7. `EVADE` interrumpe inmediatamente `COMFORT`.
+8. Las conductas de caza siguen funcionando correctamente.
+9. Las mojarritas conservan el comportamiento de cardumen.
+10. No aparecen regresiones en los estados de IA existentes.
+
+Antes de implementar, revisar `CURRENT_STATE.md`, las configuraciones actuales y el funcionamiento real de las transiciones.
+
+Si falta alguna decisión o configuración indispensable, informar el problema antes de inventar valores o ampliar el alcance.
+
+Actualizar `CURRENT_STATE.md` y `CHANGELOG.md` con los cambios realizados.
+
+Entregar un resumen de archivos modificados, decisiones técnicas, pruebas ejecutadas y resultados. No realizar commit ni push.
+
+## Compleción
+
+- Implementado `COMFORT` con ciclos independientes, reposo anclado y preferencias por especie.
+- Parámetros agregados bajo `PROVISIONAL_FISH_VALUES.COMFORT` con aprobación previa.
+- Verificación: 10/10 comprobaciones, regresiones 23/23 y 16/16, separación sin superposiciones ni salidas del acuario y build correcto.
+- Documentación actualizada en `CURRENT_STATE.md` y `CHANGELOG.md`.
+- Sin commit ni push.
+
