@@ -1,4 +1,5 @@
 ﻿import { FISH_CONFIG } from '../config/fishConfig.js';
+import { LIFE_STATES } from '../config/constants.js';
 
 function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
@@ -33,9 +34,23 @@ export default class MovementController {
     return entry;
   }
 
+  syncFishToArena(fish, bounds) {
+    const entry = this.registerFish(fish, bounds);
+    if (!entry) return null;
+    if (fish.persistent.lifeState === LIFE_STATES.DYING) {
+      if (fish.transient.death && isFiniteNumber(bounds?.y)) {
+        fish.transient.death.surfaceY = bounds.y;
+      }
+      return entry;
+    }
+    this.constrainToBounds(entry);
+    return entry;
+  }
+
   unregisterFish(fishId) {
     this.entries.delete(fishId);
   }
+
 
   clear() {
     this.entries.clear();
@@ -242,6 +257,11 @@ export default class MovementController {
     const progress = duration > 0 ? Math.min(1, death.elapsed / duration) : 1;
     death.rotation = totalRotation * progress;
     shape.rotation = death.rotation;
+
+    if (shape.y <= death.surfaceY) {
+      death.active = false;
+      return true;
+    }
 
     const speed = isFiniteNumber(deathConfig?.ascentSpeed) ? Math.max(0, deathConfig.ascentSpeed) : 0;
     shape.y -= (speed * elapsed) / 1000;

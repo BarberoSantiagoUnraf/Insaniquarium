@@ -274,7 +274,9 @@ export default class FishAIController {
     for (const entry of this.movementController.entries.values()) {
       const fish = entry.fish;
       const state = fish.transient.behaviorState;
-      if ((state !== BEHAVIOR_STATES.ROAM && state !== BEHAVIOR_STATES.COMFORT) || !this.canSchool(fish)) continue;
+      if (!isFishAlive(fish)
+        || (state !== BEHAVIOR_STATES.ROAM && state !== BEHAVIOR_STATES.COMFORT)
+        || !this.canSchool(fish)) continue;
       const shape = fish.references?.shape;
       const radius = this.getFishRadius(fish);
       const config = fish.stats.school;
@@ -283,7 +285,7 @@ export default class FishAIController {
       const companions = [];
 
       for (const other of fishes) {
-        if (other === fish || other.persistent.species !== fish.persistent.species) continue;
+        if (other === fish || !isFishAlive(other) || other.persistent.species !== fish.persistent.species) continue;
         const otherPosition = this.getPhysicalPosition(other);
         const otherRadius = this.getFishRadius(other);
         if (!otherPosition || otherRadius === null) continue;
@@ -706,7 +708,7 @@ export default class FishAIController {
 
   getVisibleCompanions(fish, fishes) {
     const contacts = fish?.transient?.vision?.contacts;
-    if (!contacts) return [];
+    if (!isFishAlive(fish) || !contacts) return [];
     const companions = [];
     for (const contact of contacts.values()) {
       if (contact.type !== 'fish' || !contact.visible || contact.category !== VISION_CATEGORIES.COMPANION) continue;
@@ -714,7 +716,7 @@ export default class FishAIController {
       if (!position || !isValidNumber(position.x) || !isValidNumber(position.y)) continue;
       const other = fishes.find((candidate) => candidate.persistent.id === contact.id
         && candidate.persistent.species === fish.persistent.species);
-      if (!other || other === fish) continue;
+      if (!other || other === fish || !isFishAlive(other)) continue;
       companions.push({ id: contact.id, position, fish: other });
     }
     return companions;

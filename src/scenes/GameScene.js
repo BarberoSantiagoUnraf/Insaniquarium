@@ -88,7 +88,7 @@ export default class GameScene extends Phaser.Scene {
     );
 
     this.background.setPosition(0, hudHeight).setDisplaySize(width, arenaHeight);
-    if (this.initialFish && this.fish) {
+    if (this.initialFish && this.fish && this.initialFish.persistent.lifeState === LIFE_STATES.ALIVE) {
       this.fish.setPosition(width / 2, hudHeight + arenaHeight / 2);
       this.applyFishDisplaySize(this.initialFish, initialBaseWidth);
     }
@@ -101,8 +101,7 @@ export default class GameScene extends Phaser.Scene {
       }
       fish.transient.position.x = shape.x;
       fish.transient.position.y = shape.y;
-      this.movementController.registerFish(fish, arenaBounds);
-      this.movementController.constrainToBounds(this.movementController.entries.get(fish.persistent.id));
+      this.movementController.syncFishToArena(fish, arenaBounds);
     });
 
     this.foods.forEach((food) => {
