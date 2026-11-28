@@ -41,7 +41,6 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     separationMargin: 6,
     cohesionWeight: 1,
     separationWeight: 2.2,
-    separationCorrection: 0.5,
     inertiaWeight: 0.6,
     joinDuration: 900,
   }),

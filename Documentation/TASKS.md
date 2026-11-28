@@ -1471,7 +1471,70 @@ No afirmar que no existen superposiciones si la prueba no lo demuestra.
 
 No realizar commit ni push. Detenerse y esperar revisión.
 
-- [x] Corrección puntual Instrucción 09: la separación del cardumen corrige la penetración desde posiciones físicas actuales con `separationCorrection` 0.5, conservando el rumbo gradual; sin colisiones generales ni cambios en otras especies.
-- Resultados de simulación (distancia mínima menos suma de radios, tras estabilizar): aproximación 4.02 px, superpuestas 5.79 px, grupo 4.23 px y escalas 0.7/1.3 5.52 px. En los casos inicialmente superpuestos hubo solapamiento en el primer paso (-15.00 px y -1.93 px) y se resolvió en el siguiente; no se afirma ausencia de superposición en ese primer paso.
+- [x] Corrección puntual Instrucción 09: separación del cardumen desde posiciones físicas reales; resultados conservados como antecedente, pero superados por la corrección final (no resolvía la superposición en el primer paso).
+- Antecedente: con `separationCorrection` 0.5 la distancia mínima menos suma de radios tras estabilizar era 4.02 / 5.79 / 4.23 / 5.52 px, con solapamiento inicial en el primer paso; parámetro retirado en la corrección final.
 - `EVADE` verificado: estado `evade` y cardumen inactivo ante amenaza; al finalizar puede reanudarse si hay compañeros visibles (verificación instrucción 09).
+
+# Corrección final — Instrucción 09: Evitar superposiciones durante el movimiento
+
+## Objetivo
+
+Garantizar que las mojarritas no permanezcan ni atraviesen posiciones físicamente superpuestas durante el movimiento del cardumen.
+
+## 1. Corregir la separación
+
+Revisar `FishAIController.applySchoolSeparation()` y su integración con `getSchoolHeading()`.
+
+Actualmente `separationCorrection = 0.5` permite que persista una superposición después de la primera actualización.
+
+Corregir este comportamiento para que:
+
+- La separación efectiva considere la suma de los radios de ambos peces.
+- Una superposición inicial se resuelva dentro de la misma actualización.
+- El desplazamiento posterior no vuelva a introducir una superposición.
+- Se conserve el margen configurado cuando las condiciones del escenario lo permitan.
+- La corrección respete los límites del acuario.
+
+No resolver el problema simplemente aumentando la velocidad de separación.
+
+## 2. Movimiento natural
+
+Evitar que la corrección produzca saltos visibles en situaciones normales.
+
+Priorizar la prevención de superposiciones durante el desplazamiento y utilizar la corrección posicional únicamente cuando sea necesaria.
+
+No introducir un sistema general de colisiones ni modificar el movimiento de otras especies.
+
+## 3. Pruebas obligatorias
+
+Repetir la simulación con varios pasos de actualización:
+
+1. Dos mojarritas inicialmente separadas que se aproximan.
+2. Dos mojarritas inicialmente superpuestas.
+3. Cinco mojarritas agrupándose.
+4. Mojarritas con escalas diferentes.
+5. Mojarritas cerca de los límites del acuario.
+6. Cardumen desplazándose mientras mantiene la separación.
+
+Registrar la distancia mínima entre centros y compararla con la suma de los radios efectivos en cada actualización, no solamente después de estabilizarse.
+
+La prueba debe demostrar que no hay superposición durante el movimiento normal ni después de resolver una superposición inicial.
+
+## 4. Restricciones
+
+- No modificar los parámetros de cohesión ni la configuración de otras especies.
+- No modificar EVADE, CHASE, CHARGE, hambre ni alimentación.
+- No introducir nuevas prioridades de IA.
+- No realizar refactorizaciones ajenas al problema.
+
+## 5. Entrega
+
+- Ejecutar `npm run build`.
+- Informar resultados de las pruebas y distancias mínimas observadas.
+- Actualizar CHANGELOG.md y CURRENT_STATE.md si corresponde.
+- No realizar commit ni push. Esperar revisión.
+
+- [x] Corrección final Instrucción 09: `applySchoolSeparation(fishes)` sustituye al ajuste fraccional por una pasada simultánea e iterativa al cierre de `FishAIController.update()`. Considera radios efectivos, margen, respiración determinista por par (`0-1.5 px` según ids) y límites del acuario; solo interviene si hay penetración y excluye peces en estados distintos de `ROAM`. `getSchoolHeading()` ya no corrige posiciones; cohesión y parámetros de otras especies sin cambios.
+- Verificación final (distancia mínima menos suma de radios en cada actualización, 180-220 pasos): aproximación 8.44 px, superpuestas 91.00 px, grupo 6.00 px, escalas 0.7/1.3 6.01 px y límites 6.06 px. Cero superposiciones y cero salidas del acuario en todos los pasos, incluido el primero; el grupo se desplaza 56.50 px sin perder separación.
+- Movimiento natural: desplazamiento máximo por paso sin superposición previa 0.99-2.10 px; la corrección de penetraciones iniciales se concentra en el primer paso. `EVADE` sigue prioritario; regresiones instrucción 09 23/23, instrucción 08 16/16; `cmd /c npm run build` OK.
 
