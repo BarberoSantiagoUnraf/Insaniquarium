@@ -1,5 +1,5 @@
 import { GROWTH_STAGES } from '../config/constants.js';
-import { GROWTH_STAGE_ORDER } from '../config/fishConfig.js';
+import { GROWTH_REQUIREMENT_MULTIPLIER, GROWTH_STAGE_ORDER } from '../config/fishConfig.js';
 
 function isValidNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
@@ -7,6 +7,11 @@ function isValidNumber(value) {
 
 function isPositiveNumber(value) {
   return isValidNumber(value) && value > 0;
+}
+
+function randomRequirementMultiplier() {
+  const { MIN, MAX } = GROWTH_REQUIREMENT_MULTIPLIER;
+  return MIN + Math.random() * (MAX - MIN);
 }
 
 export default class GrowthSystem {
@@ -19,15 +24,20 @@ export default class GrowthSystem {
     if (stageIndex < 0 || stageIndex >= GROWTH_STAGE_ORDER.length - 1) return false;
 
     if (!isPositiveNumber(effectiveWeight) || !isPositiveNumber(ratio)) return false;
-    if (!isPositiveNumber(fish.stats?.growthThreshold)) return false;
+    const currentThreshold = fish.stats?.growthThreshold;
+    if (!isPositiveNumber(currentThreshold)) return false;
+    const currentRequirement = isValidNumber(fish.persistent.growthRequirement)
+      ? fish.persistent.growthRequirement
+      : currentThreshold;
 
     const currentProgress = isValidNumber(fish.persistent.growthProgress)
       ? Math.max(0, fish.persistent.growthProgress)
       : 0;
     fish.persistent.growthProgress = currentProgress + effectiveWeight * ratio;
-    if (fish.persistent.growthProgress < fish.stats.growthThreshold) return false;
+    if (fish.persistent.growthProgress < currentThreshold) return false;
 
     fish.persistent.growthStage = GROWTH_STAGE_ORDER[stageIndex + 1];
+    fish.persistent.growthRequirement = Math.ceil(currentRequirement * randomRequirementMultiplier());
     fish.persistent.growthProgress = 0;
     return true;
   }

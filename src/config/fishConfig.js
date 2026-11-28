@@ -284,17 +284,35 @@ export const GROWTH_INTAKE_RATIO = Object.freeze({
   PREY: 0.5,
 });
 
+export const GROWTH_REQUIREMENT_MULTIPLIER = Object.freeze({
+  MIN: 1.05,
+  MAX: 1.3,
+});
+
 export function deriveFoodStats(scale, baseWeight = PROVISIONAL_FISH_VALUES.BASE_FOOD_WEIGHT) {
   return {
     effectiveWeight: FISH_DERIVATION.scaledValue(baseWeight, scale),
   };
 }
 
-export function deriveFishStats(species, scale, growthStage) {
+export function deriveBaseGrowthRequirement(species, scale, growthStage) {
   const config = FISH_CONFIG[species];
   if (!config) {
     return null;
   }
+  return FISH_DERIVATION.scaledValue(config.baseWeightByStage[growthStage] ?? null, scale);
+}
+
+export function deriveFishStats(species, scale, growthStage, growthRequirement) {
+  const config = FISH_CONFIG[species];
+  if (!config) {
+    return null;
+  }
+
+  const baseRequirement = deriveBaseGrowthRequirement(species, scale, growthStage);
+  const persistentThreshold = growthRequirement === undefined
+    ? baseRequirement
+    : (isValidNumber(growthRequirement) ? growthRequirement : null);
 
   return {
     habitualSpeed: FISH_DERIVATION.habitualSpeed(config.habitualSpeed, scale),
@@ -302,10 +320,7 @@ export function deriveFishStats(species, scale, growthStage) {
       config.baseWeightByStage[growthStage] ?? null,
       scale,
     ),
-    growthThreshold: FISH_DERIVATION.scaledValue(
-      config.baseWeightByStage[growthStage] ?? null,
-      scale,
-    ),
+    growthThreshold: persistentThreshold,
     visionRange: FISH_DERIVATION.scaledValue(config.visionRange, scale),
     visualRecoveryTime: config.visualRecoveryTime,
     boostSpeed: FISH_DERIVATION.boostedSpeed(

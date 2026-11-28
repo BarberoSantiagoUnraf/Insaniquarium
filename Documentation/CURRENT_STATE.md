@@ -33,7 +33,8 @@ ull y valores provisionales identificados.
 - Parámetros provisionales de `PROVISIONAL_FISH_VALUES.SURRENDER`: resistencia en `EVADE` 1600 ms (mojarrita), 1900 ms (dientudo) y 2200 ms (surubí); duración 3000/3500/4000 ms; oscilación posicional 1.5 px / 2200 ms y oscilación visual 0.05 rad / 2800 ms. Los tiempos son independientes de la escala y la amplitud posicional se deriva con la escala individual.
 - Escala individual aplicada al tamaño visual de los peces. La escala de peces y alimento base se genera una sola vez con dos decimales en `0.70-1.30` y permanece constante durante la evolución.
 - Crecimiento implementado con `GrowthSystem`: `persistent.growthProgress` acumula el peso efectivo ingerido, no el peso corporal. El alimento base aporta el 100 % y las presas el 50 % de su peso efectivo; una ingesta puede provocar una sola evolución, sin conservar excedentes.
-- Peso corporal y umbral derivados del peso base de la etapa y la escala individual (`stats.effectiveWeight` y `stats.growthThreshold`). Al evolucionar se aplica de inmediato la dieta de la nueva etapa; `OLD` es definitivo y deja de acumular progreso.
+- Peso corporal derivado del peso base de la etapa y la escala individual (`stats.effectiveWeight`). `stats.growthThreshold` expone `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual, sin volver a sortearse al consultar estadísticas. Al evolucionar se aplica de inmediato la dieta de la nueva etapa; `OLD` es definitivo y deja de acumular progreso.
+- Al evolucionar se sortea una sola vez un multiplicador entre `1.05` y `1.30`, se multiplica el requisito anterior del pez y se persiste con `Math.ceil()`. El nuevo requisito no se recalcula desde el peso base de la nueva etapa.
 - `createFoodData()` genera los datos del alimento base con su escala individual y expone su peso efectivo. `FeedingSystem` y `FishAIController` registran el aporte solo después de consumir o eliminar la entidad correctamente.
 - Billetera inicial de 100 monedas con costos fijos: alimento 2, mojarrita 5 y surubí 20.
 - Contador de monedas actualizado en el HUD después de cada compra.
@@ -54,6 +55,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras SURRENDER: COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 - Verificación de crecimiento por script Node: 18/18 comprobaciones; escala de dos decimales en peces y alimento, escala constante al evolucionar, pesos efectivos por especie/etapa, aportes del 100 % y 50 %, progreso sin alterar el peso corporal, umbral por escala, evolución inmediata con reinicio y descarte de excedente, dieta aplicada por la nueva etapa, `OLD` sin progreso, consumo fallido sin registro, captura única de presa y configuración `null` sin errores.
 - Regresiones ejecutadas tras crecimiento: datos de peces y etapas correctos, SURRENDER 16/16 con detección/evasión, COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
+- Verificación de requisitos aleatorios por script Node: 13/13 comprobaciones; inicialización por etapa/escala, requisito por pez, un único sorteo en `1.05-1.30`, cálculo sobre el requisito anterior, redondeo hacia arriba, incremento monótono, evoluciones consecutivas sin incrementos duplicados, estadísticas sin reroll, independencia de `effectiveWeight`, `OLD` sin requisitos nuevos y configuración `null`/inválida segura.
+- Regresiones ejecutadas tras requisitos aleatorios: crecimiento 18/18, consumo 16/16, muerte 23/23, SURRENDER 16/16, COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 
 ## Pendiente
 
@@ -61,7 +64,7 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Implementar guardado real cuando exista el formato de partida.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.
-- Definir los pesos base definitivos por especie y etapa y el peso base del alimento; hoy solo larva usa el valor provisional `1` y el resto permanece en `null`, por lo que el crecimiento se detiene tras la primera evolución.
+- Definir los pesos base definitivos por especie y etapa y el peso base del alimento; hoy solo larva usa el valor provisional `1` y el resto permanece en `null`. El requisito persistente permite seguir evolucionando, pero el peso corporal de esas etapas sigue sin definirse.
 - Ajustar el balance del crecimiento y los parámetros provisionales de hambre/chase/charge/evasión tras pruebas de percepción.
 - Ajustar visualmente los parámetros provisionales de SURRENDER.
 - Definir valores definitivos de confort y conectar escondites/sombras reales cuando existan; la interrupción por hambre depende de configurar `HungerSystem`, hoy pendiente.

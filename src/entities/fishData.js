@@ -1,5 +1,5 @@
 import { BEHAVIOR_STATES } from '../ai/behaviorStates.js';
-import { deriveFishStats, generateIndividualScale } from '../config/fishConfig.js';
+import { deriveBaseGrowthRequirement, deriveFishStats, generateIndividualScale } from '../config/fishConfig.js';
 import { FISH_RULES, GROWTH_STAGES, LIFE_STATES, SPECIES } from '../config/constants.js';
 
 function randomFloat(min, max) {
@@ -11,14 +11,17 @@ function randomInteger(min, max) {
 }
 
 export function createFishData({ id, species, x, y }) {
+  const scale = generateIndividualScale();
+  const growthRequirement = deriveBaseGrowthRequirement(species, scale, GROWTH_STAGES.LARV);
   const fish = {
     persistent: {
       id,
       species,
       growthStage: GROWTH_STAGES.LARV,
-      scale: generateIndividualScale(),
+      scale,
       instinct: randomInteger(FISH_RULES.INSTINCT.MIN, FISH_RULES.INSTINCT.MAX),
       growthProgress: 0,
+      growthRequirement,
       lifeState: LIFE_STATES.ALIVE,
     },
     transient: {
@@ -104,6 +107,7 @@ export function createFishData({ id, species, x, y }) {
       fish.persistent.species,
       fish.persistent.scale,
       fish.persistent.growthStage,
+      fish.persistent.growthRequirement,
     ),
   });
 

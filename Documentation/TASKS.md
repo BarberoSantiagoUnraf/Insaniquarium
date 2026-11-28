@@ -2306,3 +2306,81 @@ Comprobar al menos estos casos:
 Ejecutar las pruebas disponibles y `npm run build`. Informar qué verificaciones se ejecutaron realmente, sus resultados y cualquier limitación encontrada.
 
 No realizar commit ni push. Esperar revisión.
+
+# Instrucción 15 — Requisitos aleatorios de crecimiento
+
+## Objetivo
+
+Modificar el sistema de crecimiento existente para que cada pez genere un requisito de crecimiento individual y persistente, que aumente aleatoriamente al evolucionar.
+
+No reimplementar el sistema de crecimiento ni modificar sus reglas de consumo.
+
+## 1. Requisito persistente
+
+Incorporar un dato persistente en cada pez para almacenar su requisito actual de crecimiento.
+
+- Inicializarlo al crear el pez utilizando el requisito base de su etapa inicial y su escala individual.
+- El valor debe permanecer asociado al pez durante toda su vida.
+- No volver a sortearlo al consultar estadísticas, actualizar la IA, guardar o cargar datos.
+- No duplicar valores derivados innecesariamente.
+
+## 2. Incremento al evolucionar
+
+Cuando `GrowthSystem.registerIntake()` confirme una evolución:
+
+1. Obtener el requisito de crecimiento actual del pez.
+2. Generar un multiplicador aleatorio entre `1.05` y `1.30`.
+3. Multiplicar el requisito actual por ese multiplicador.
+4. Redondear el resultado hacia arriba con `Math.ceil()`.
+5. Persistir el nuevo requisito.
+6. Actualizar la etapa y reiniciar `growthProgress` como ya sucede actualmente.
+
+El cálculo debe utilizar siempre el requisito anterior del mismo pez, no un peso base fijo ni un valor recalculado desde la etapa.
+
+Cada evolución debe producir un único sorteo. No debe existir la posibilidad de volver a sortear por una misma transición.
+
+## 3. Integración con estadísticas
+
+Adaptar `deriveFishStats()` o la estructura correspondiente para que `stats.growthThreshold` exponga el requisito persistente actual.
+
+Mantener `stats.effectiveWeight` derivado de la configuración de especie, etapa y escala individual.
+
+No confundir el peso corporal efectivo con el requisito acumulativo de crecimiento: son valores independientes.
+
+## 4. Restricciones
+
+- No modificar las proporciones de ingesta: alimento base 100%, presa 50%.
+- No modificar la recuperación de hambre ni supervivencia.
+- No modificar dietas ni reglas de consumo.
+- No modificar la escala individual.
+- No modificar las etapas ni su orden.
+- `OLD` sigue siendo definitivo y no genera nuevos requisitos.
+- Mantener las validaciones existentes ante valores nulos o inválidos.
+- No introducir valores base nuevos ni alterar los valores provisionales actuales.
+- No implementar guardado/carga de partidas; únicamente asegurar que el dato forme parte de la estructura persistente del pez.
+- No modificar otros comportamientos de IA.
+
+## 5. Verificación
+
+Comprobar:
+
+1. El requisito inicial se inicializa correctamente según etapa y escala.
+2. Cada pez conserva su propio requisito.
+3. Una evolución genera un único multiplicador entre 1.05 y 1.30.
+4. El nuevo requisito se calcula sobre el anterior.
+5. El resultado siempre se redondea hacia arriba.
+6. El requisito nunca disminuye.
+7. Consultar estadísticas repetidamente no vuelve a sortear el requisito.
+8. Una misma ingesta no provoca múltiples incrementos.
+9. `effectiveWeight` permanece independiente de `growthThreshold`.
+10. `OLD` no genera requisitos nuevos ni acumula crecimiento.
+11. Los casos con configuración nula o inválida mantienen el comportamiento seguro existente.
+12. No hay regresiones en consumo ni crecimiento.
+
+Ejecutar las pruebas disponibles y `npm run build`. Informar qué pruebas se ejecutaron realmente y sus resultados.
+
+## 6. Entrega
+
+Actualizar la documentación técnica correspondiente.
+
+No realizar commit ni push. Presentar archivos modificados, implementación, pruebas y posibles limitaciones. Esperar revisión antes de continuar.
