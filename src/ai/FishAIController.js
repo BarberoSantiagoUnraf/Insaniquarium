@@ -1,6 +1,6 @@
 ﻿import { BEHAVIOR_STATES } from './behaviorStates.js';
 import { VISION_CATEGORIES } from './visionTypes.js';
-import { PROVISIONAL_FISH_VALUES, canConsumeFish } from '../config/fishConfig.js';
+import { PROVISIONAL_FISH_VALUES, canConsumeBaseFood, canConsumeFish } from '../config/fishConfig.js';
 import { LIFE_STATES, SPECIES } from '../config/constants.js';
 
 function isFishAlive(fish) {
@@ -174,15 +174,7 @@ export default class FishAIController {
         fish.transient.chase.timer += delta;
         const targetInfo = this.getPreyTargetInfo(fish, fishes, fish.transient.chase?.targetId ?? fish.transient.prey?.targetId);
         if (!targetInfo || !this.shouldContinueChase(fish, fishes)) {
-          this.clearChase(fish);
-          this.clearPreyTarget(fish);
-          fish.transient.behaviorState = this.canSeekFood(fish) ? BEHAVIOR_STATES.SEEK_FOOD : BEHAVIOR_STATES.ROAM;
-          fish.transient.isSeekingFood = fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD;
-          if (fish.transient.behaviorState === BEHAVIOR_STATES.ROAM) {
-            this.movementController.updateRoam(entry, delta);
-          } else {
-            this.movementController.updateSeekFood(entry, delta, this.getSeekFoodTargetPosition(fish));
-          }
+          this.resolvePostHuntState(fish, fishes, entry, delta);
           continue;
         }
         fish.transient.chase.targetId = targetInfo.id;
@@ -384,17 +376,7 @@ export default class FishAIController {
         fish.transient.isSeekingFood = true;
         return;
       }
-      this.clearChase(fish);
-      this.clearPreyTarget(fish);
-      if (this.canSeekFood(fish)) {
-        this.clearFeedingTarget(fish);
-        fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
-        fish.transient.isSeekingFood = true;
-        return;
-      }
-      this.clearFeedingTarget(fish);
-      fish.transient.isSeekingFood = false;
-      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+      this.setPostHuntBehaviorState(fish, fishes);
       return;
     }
 
@@ -596,7 +578,7 @@ export default class FishAIController {
   }
 
   canSeekFood(fish) {
-    if (!this.isHungerConfigured(fish)) return false;
+    if (!this.isHungerConfigured(fish) || !canConsumeBaseFood(fish)) return false;
     const stats = fish.stats ?? {};
     if (isValidNumber(fish.transient.hunger) && fish.transient.hunger <= stats.hungerSeekThreshold) {
       return true;
@@ -1290,6 +1272,15 @@ export default class FishAIController {
       }
       return;
     }
+    if (state === BEHAVIOR_STATES.CHASE) {
+      const target = this.getPreyTargetInfo(fish, fishes, fish.transient.chase?.targetId ?? fish.transient.prey?.targetId);
+      if (target) {
+        this.movementController.updateChase(entry, delta, target.position);
+      } else {
+        this.movementController.updateRoam(entry, delta);
+      }
+      return;
+    }
     if (state === BEHAVIOR_STATES.SEEK_FOOD) {
       this.movementController.updateSeekFood(entry, delta, this.getSeekFoodTargetPosition(fish));
       return;
@@ -1299,6 +1290,7 @@ export default class FishAIController {
 
   setPostHuntBehaviorState(fish, fishes) {
     this.clearChase(fish);
+    this.clearPreyTarget(fish);
     if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
       this.clearFeedingTarget(fish);
       fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
@@ -1308,7 +1300,6 @@ export default class FishAIController {
       }
       return;
     }
-    this.clearPreyTarget(fish);
     if (this.canSeekFood(fish)) {
       this.clearFeedingTarget(fish);
       fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;

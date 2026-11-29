@@ -2826,3 +2826,207 @@ Comprobar:
 Ejecutar build y las comprobaciones pertinentes.
 
 Entregar informe de archivos modificados, resultados y cualquier problema encontrado. No realizar commit ni push.
+# Etapa 19 — Auditoría funcional de CHASE
+
+Realizá una auditoría exclusivamente de lectura sobre el sistema de persecución (`CHASE`) del proyecto.
+
+## Objetivo
+
+Determinar cómo funciona actualmente CHASE, qué parámetros utiliza, cómo interactúa con los demás sistemas y qué aspectos necesitan definirse antes de configurar sus valores.
+
+## Puntos a investigar
+
+1. **Inicio de persecución**
+   - Cómo se pasa de `APPROACH_PREY` a `CHASE`.
+   - Qué condiciones y validaciones permiten iniciar la persecución.
+   - Cómo se selecciona y conserva el objetivo.
+
+2. **Mantenimiento e interrupción**
+   - Qué condiciones mantienen activa la persecución.
+   - Qué situaciones la interrumpen o finalizan.
+   - Qué ocurre si el objetivo desaparece, muere, deja de ser válido o sale del rango de visión.
+
+3. **Parámetros de CHASE**
+   - Uso real de `chase.speedMultiplier`.
+   - Uso real de `chase.activationDistance`.
+   - Uso real de `chase.maxDuration`.
+   - Diferencias entre `chase.maxDuration` y `maxChaseDuration`.
+   - Determinar si alguno está duplicado, obsoleto o sin uso.
+
+4. **Interacción con otros comportamientos**
+   - Relación entre CHASE y CHARGE.
+   - Prioridad e interrupción por EVADE y SURRENDER.
+   - Efectos del sistema de hambre y supervivencia sobre la persecución.
+
+5. **Compatibilidad con las dietas**
+   - Comprobar si la selección de objetivos respeta `canConsumeFish()` y `canConsumeBaseFood()`.
+   - Revisar especialmente el caso del surubí juvenil, adulto y viejo, que no puede consumir alimento básico.
+   - Determinar si alguna especie o etapa puede perseguir objetivos que no puede consumir.
+
+6. **Flujo completo**
+   - Describir la cadena de llamadas desde la detección de una presa hasta el inicio, mantenimiento y finalización de CHASE.
+   - Identificar los archivos, métodos y condiciones concretas involucrados.
+
+## Restricciones
+
+- No modificar código.
+- No modificar documentación.
+- No cambiar configuraciones ni valores.
+- No realizar refactors ni optimizaciones.
+- No implementar correcciones.
+- No asumir comportamientos que no estén respaldados por el código.
+
+## Informe esperado
+
+Entregar:
+
+1. Funcionamiento actual de CHASE.
+2. Parámetros utilizados y sus referencias exactas.
+3. Problemas, inconsistencias o condiciones faltantes detectadas.
+4. Diferencias entre el comportamiento esperado y el implementado, si existen.
+5. Archivos y métodos involucrados.
+6. Conclusión: qué decisiones funcionales necesitamos definir antes de configurar CHASE.
+
+Si ejecutás pruebas o verificaciones, informar cuáles y sus resultados. No presentar como probado aquello que solamente se dedujo mediante lectura del código.
+
+# Etapa 19.1 — Definición funcional de CHASE
+
+Analizá las reglas propuestas a continuación y comparalas con la implementación actual.
+
+## Objetivo
+
+Definir el comportamiento funcional esperado de CHASE antes de configurar sus parámetros numéricos.
+
+## Reglas propuestas
+
+1. **Adquisición de presa**
+   - CHASE comienza únicamente cuando existe una presa visible y compatible con la dieta del pez.
+   - La selección inicial prioriza la presa visible más cercana.
+   - Una vez iniciado CHASE, se conserva el mismo objetivo.
+
+2. **Seguimiento**
+   - Si la presa deja de ser visible, el pez puede dirigirse hacia su última posición conocida mientras el contacto recordado siga vigente.
+   - Recuperar la visión no reinicia el temporizador de CHASE.
+   - Si el contacto recordado expira, la persecución termina.
+
+3. **Interrupciones**
+   - EVADE y SURRENDER interrumpen CHASE inmediatamente.
+   - CHARGE reemplaza CHASE y conserva su propio sistema de recuperación.
+   - No modificar las prioridades generales de comportamiento en esta etapa.
+
+4. **Relación con COMFORT**
+   - La búsqueda de una presa compatible puede interrumpir COMFORT.
+   - Documentar esta precedencia como comportamiento esperado, independientemente de la tabla `BEHAVIOR_PRIORITY` existente.
+
+5. **Finalización y reacquisición**
+   - Si la persecución termina porque la presa deja de ser válida o expira su contacto recordado, el pez intenta adquirir otra presa visible compatible.
+   - Si encuentra otra presa, inicia una nueva persecución.
+   - Si no encuentra ninguna, pasa a su comportamiento de búsqueda de alimento correspondiente o a ROAM cuando no exista una alternativa válida.
+   - No permitir que un pez carnívoro quede buscando alimento básico que no puede consumir.
+
+6. **Compatibilidad por especie y etapa**
+   - La mojarrita no inicia CHASE porque no tiene presas en su dieta.
+   - Dientudo y surubí solo persiguen especies y etapas compatibles con `canConsumeFish()`.
+   - El surubí juvenil, adulto y viejo no debe entrar en una búsqueda de alimento básico, ya que no puede consumirlo.
+
+7. **Reingreso después de interrupciones**
+   - No introducir cooldown de CHASE después de EVADE o SURRENDER en esta etapa.
+   - Una vez finalizada la interrupción, podrá volver a perseguir si las condiciones de adquisición se cumplen.
+
+## Restricciones
+
+- No modificar código.
+- No modificar configuraciones.
+- No modificar documentación.
+- No asignar valores numéricos.
+- No implementar correcciones.
+
+## Informe esperado
+
+Indicar para cada regla:
+- Si coincide con la implementación actual.
+- Si requiere cambios.
+- Qué métodos y archivos estarían involucrados.
+- Si existe alguna contradicción o dependencia con otros sistemas.
+
+Finalizar con una especificación funcional consolidada de CHASE y una lista de cambios necesarios para implementarla en una etapa posterior.
+
+# Etapa 19.2 — Correcciones funcionales de CHASE
+
+Implementá exclusivamente las siguientes correcciones en el sistema de IA.
+
+## 1. Validación de dieta para SEEK_FOOD
+
+Actualmente `canSeekFood()` no comprueba si la especie y etapa pueden consumir alimento básico.
+
+Modificar esta validación para que:
+- Consulte `canConsumeBaseFood(fish)`.
+- Impida entrar en `SEEK_FOOD` cuando la dieta no permita alimento básico.
+- Cuando no exista una presa válida ni alimento básico consumible, el pez debe pasar a `ROAM`.
+- Mantener el comportamiento actual de las especies y etapas que sí consumen alimento básico.
+
+Revisar todos los puntos que pueden asignar `SEEK_FOOD`, incluyendo:
+- Finalización de CHASE.
+- Interrupciones de comportamientos.
+- Fallbacks generales.
+- Resolución de comportamiento posterior a la caza.
+
+Evitar soluciones parciales que corrijan solamente una rama.
+
+## 2. Readquisición inmediata al finalizar CHASE
+
+Cuando una persecución termina porque el objetivo deja de ser válido o expira su contacto recordado:
+
+1. Limpiar el estado de persecución anterior.
+2. Buscar inmediatamente otra presa visible compatible con la dieta.
+3. Si existe otra presa válida, iniciar la cadena de persecución correspondiente sin esperar al siguiente frame.
+4. Si no existe otra presa, elegir `SEEK_FOOD` únicamente si puede consumir alimento básico.
+5. Si tampoco puede consumir alimento básico, pasar a `ROAM`.
+
+La readquisición debe respetar:
+- `canConsumeFish()`.
+- La selección de la presa visible más cercana.
+- Las condiciones de hambre y configuración de CHASE.
+- El comportamiento existente de `APPROACH_PREY` y `CHASE`.
+
+No conservar el objetivo anterior ni reiniciar artificialmente temporizadores que no correspondan.
+
+## Restricciones
+
+- No asignar valores a los parámetros de CHASE.
+- No modificar `speedMultiplier`, `activationDistance` ni `maxDuration`.
+- No modificar `maxChaseDuration`.
+- No cambiar la tabla `BEHAVIOR_PRIORITY`.
+- No modificar las prioridades de EVADE, SURRENDER, CHARGE o COMFORT.
+- No introducir cooldown de CHASE.
+- No modificar la recuperación visual.
+- No realizar optimizaciones ni refactors ajenos a estas correcciones.
+- No modificar documentación.
+- No realizar commits.
+
+## Verificaciones
+
+Ejecutar las verificaciones disponibles y comprobar como mínimo:
+
+1. Mojarrita: no entra en CHASE ni busca alimento básico como presa.
+2. Dientudo: puede buscar alimento básico y perseguir presas compatibles.
+3. Surubí larva: puede buscar alimento básico y perseguir presas compatibles.
+4. Surubí juvenil, adulto y viejo: no entran en SEEK_FOOD.
+5. Surubí carnívoro sin presas disponibles: permanece o pasa a ROAM.
+6. Al terminar CHASE, otra presa visible compatible se adquiere inmediatamente.
+7. Si no hay otra presa, se aplica el fallback correcto según la dieta.
+8. Las interrupciones por EVADE, SURRENDER y CHARGE conservan su comportamiento anterior.
+9. El objetivo anterior no queda asignado después de limpiar CHASE.
+
+Ejecutar `npm run build`.
+
+## Informe esperado
+
+Indicar:
+- Archivos y métodos modificados.
+- Cómo se implementó cada corrección.
+- Resultados de las verificaciones.
+- Resultado del build.
+- Confirmación de que no se modificaron parámetros, prioridades ni documentación.
+- Cualquier limitación o caso que no haya podido verificarse.
+
