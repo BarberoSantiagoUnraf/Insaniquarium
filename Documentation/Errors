@@ -1,0 +1,5 @@
+Uncaught TypeError: Cannot read properties of null (reading 'x')
+    at MovementController.isThreatAhead (MovementController.js:315:48)
+    at MovementController.updateEvade (MovementController.js:287:32)
+    at FishAIController.update (FishAIController.js:159:33)
+    at GameScene.update (GameScene.js:152:27)

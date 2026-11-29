@@ -129,7 +129,7 @@ export default class FishAIController {
 
     for (const entry of [...this.movementController.entries.values()]) {
       const fish = entry.fish;
-      if (!isFishAlive(fish)) continue;
+      if (!isFishAlive(fish) || !fish.references?.shape) continue;
       this.updateSurrenderState(entry, delta);
       this.updateEvasionState(entry, delta);
 

@@ -1,5 +1,5 @@
 import { canConsumeBaseFood, canConsumeFish, GROWTH_INTAKE_RATIO } from '../config/fishConfig.js';
-import { LIFE_STATES } from '../config/constants.js';
+import { FISH_REMOVAL_REASONS, LIFE_STATES } from '../config/constants.js';
 
 function isFishAlive(fish) {
   return fish?.persistent?.lifeState === LIFE_STATES.ALIVE;
@@ -78,7 +78,7 @@ export default class ConsumptionSystem {
 
     const key = this.targetKey('fish', targetId);
     this.consumedTargets.add(key);
-    const removed = this.removeFish?.(target);
+    const removed = this.removeFish?.(target, { reason: FISH_REMOVAL_REASONS.DEVOUR });
     if (!removed) {
       this.consumedTargets.delete(key);
       return failure('remove-failed');

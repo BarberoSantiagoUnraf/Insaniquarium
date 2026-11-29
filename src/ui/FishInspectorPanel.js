@@ -1,11 +1,20 @@
 import Phaser from 'phaser';
 import { FISH_INSPECTOR } from '../config/constants.js';
-import { formatFishTitle, getStateLabel } from './fishInspectorText.js';
+import {
+  formatDevouredStateText,
+  formatFishTitle,
+  formatGrowthText,
+  getDisplayedStateLabel,
+  getStateLabel,
+} from './fishInspectorText.js';
 
 export default class FishInspectorPanel {
   constructor(scene) {
     this.fishId = null;
+    this.devoured = false;
     this.historyLines = [];
+    this.titleAvailableWidth = 200;
+    this.titleGap = 6;
 
     this.container = scene.add.container(0, 0).setDepth(FISH_INSPECTOR.DEPTH).setVisible(false);
     this.background = scene.add
@@ -24,10 +33,11 @@ export default class FishInspectorPanel {
     };
 
     this.titleText = scene.add.text(0, 0, '', { ...textStyle, color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0);
+    this.growthText = scene.add.text(0, 0, '', { ...textStyle, color: '#b8e0f0' }).setOrigin(1, 0);
     this.currentText = scene.add.text(0, 0, '', textStyle).setOrigin(0, 0);
     this.historyText = scene.add.text(0, 0, '', { ...textStyle, color: '#cfe8f3' }).setOrigin(0, 0);
 
-    this.container.add([this.background, this.titleText, this.currentText, this.historyText]);
+    this.container.add([this.background, this.titleText, this.growthText, this.currentText, this.historyText]);
     this.container.setName('fish-inspector');
   }
 
@@ -38,30 +48,77 @@ export default class FishInspectorPanel {
     }
 
     this.fishId = fish.persistent.id;
+    this.devoured = false;
     this.historyLines = [];
     this.titleText.setText(formatFishTitle(fish));
-    this.currentText.setText(`Estado actual: ${getStateLabel(fish.transient.behaviorState)}`);
+    this.refreshGrowth(fish);
+    this.refreshCurrentState(fish);
     this.historyText.setText('');
     this.container.setVisible(true);
   }
 
   clearSelection() {
     this.fishId = null;
+    this.devoured = false;
     this.historyLines = [];
     this.titleText.setText('');
+    this.growthText.setText('');
     this.currentText.setText('');
     this.historyText.setText('');
     this.container.setVisible(false);
+  }
+
+  markFishDevoured(fish) {
+    if (!this.isSelectedFish(fish)) return false;
+
+    this.devoured = true;
+    this.historyLines = [];
+    this.titleText.setText(formatFishTitle(fish));
+    this.growthText.setText('');
+    this.currentText.setText(formatDevouredStateText());
+    this.historyText.setText('');
+    this.applyTitleWrap();
+    this.container.setVisible(true);
+    return true;
+  }
+
+  isDevouredFish() {
+    return this.devoured;
   }
 
   isSelectedFish(fish) {
     return this.fishId !== null && fish?.persistent?.id === this.fishId;
   }
 
-  addStateChange(fish, previousState, nextState) {
-    if (!this.isSelectedFish(fish)) return;
+  refreshGrowth(fish) {
+    if (this.devoured || !this.isSelectedFish(fish)) return;
 
-    this.currentText.setText(`Estado actual: ${getStateLabel(nextState)}`);
+    const text = formatGrowthText(fish);
+    if (this.growthText.text !== text) {
+      this.growthText.setText(text);
+      this.applyTitleWrap();
+    }
+  }
+
+  refreshCurrentState(fish) {
+    if (this.devoured || !this.isSelectedFish(fish)) return;
+
+    const text = `Estado actual: ${getDisplayedStateLabel(fish)}`;
+    if (this.currentText.text !== text) {
+      this.currentText.setText(text);
+    }
+  }
+
+  applyTitleWrap() {
+    const reserved = this.growthText.text ? this.growthText.width + this.titleGap : 0;
+    this.titleText.setWordWrapWidth(Math.max(60, this.titleAvailableWidth - reserved));
+  }
+
+  addStateChange(fish, previousState, nextState) {
+    if (this.devoured || !this.isSelectedFish(fish)) return;
+
+    this.refreshCurrentState(fish);
+    this.refreshGrowth(fish);
     this.historyLines.unshift(`De ${getStateLabel(previousState)} a ${getStateLabel(nextState)}`);
     this.historyLines.length = Math.min(this.historyLines.length, FISH_INSPECTOR.MAX_HISTORY_LINES);
     this.historyText.setText(this.historyLines.join('\n'));
@@ -92,14 +149,22 @@ export default class FishInspectorPanel {
     const titleFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.12), 12, 18);
     const bodyFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.085), 10, 14);
     const historyFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.075), 10, 13);
+    const growthFontSize = bodyFontSize;
     const titleY = padding;
     const currentY = titleY + titleFontSize + padding * 0.7;
     const historyY = currentY + bodyFontSize + padding;
 
+    this.titleAvailableWidth = panelWidth - padding * 2;
+    this.titleGap = padding * 0.5;
+
     this.titleText
       .setFontSize(titleFontSize)
-      .setWordWrapWidth(panelWidth - padding * 2)
       .setPosition(padding, titleY);
+    this.growthText
+      .setFontSize(growthFontSize)
+      .setWordWrapWidth(Math.max(100, this.titleAvailableWidth))
+      .setPosition(panelWidth - padding, titleY);
+    this.applyTitleWrap();
     this.currentText
       .setFontSize(bodyFontSize)
       .setWordWrapWidth(panelWidth - padding * 2)

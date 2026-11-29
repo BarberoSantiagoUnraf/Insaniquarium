@@ -10,25 +10,25 @@ export function generateIndividualScale() {
 }
 
 export const PROVISIONAL_FISH_VALUES = Object.freeze({
-  BASE_FOOD_WEIGHT: null,
+  BASE_FOOD_WEIGHT: 5,
   BASE_WEIGHT_BY_SPECIES: Object.freeze({
     [SPECIES.MOJARRITA]: Object.freeze({
-      [GROWTH_STAGES.LARV]: 1,
-      [GROWTH_STAGES.JUVENILE]: null,
-      [GROWTH_STAGES.ADULT]: null,
-      [GROWTH_STAGES.OLD]: null,
+      [GROWTH_STAGES.LARV]: 10,
+      [GROWTH_STAGES.JUVENILE]: 30,
+      [GROWTH_STAGES.ADULT]: 90,
+      [GROWTH_STAGES.OLD]: 160,
     }),
     [SPECIES.SURUBI]: Object.freeze({
-      [GROWTH_STAGES.LARV]: 1,
-      [GROWTH_STAGES.JUVENILE]: null,
-      [GROWTH_STAGES.ADULT]: null,
-      [GROWTH_STAGES.OLD]: null,
+      [GROWTH_STAGES.LARV]: 15,
+      [GROWTH_STAGES.JUVENILE]: 180,
+      [GROWTH_STAGES.ADULT]: 460,
+      [GROWTH_STAGES.OLD]: 1200,
     }),
     [SPECIES.DIENTUDO]: Object.freeze({
-      [GROWTH_STAGES.LARV]: 1,
-      [GROWTH_STAGES.JUVENILE]: null,
-      [GROWTH_STAGES.ADULT]: null,
-      [GROWTH_STAGES.OLD]: null,
+      [GROWTH_STAGES.LARV]: 12,
+      [GROWTH_STAGES.JUVENILE]: 85,
+      [GROWTH_STAGES.ADULT]: 220,
+      [GROWTH_STAGES.OLD]: 660,
     }),
   }),
   HABITUAL_SPEED: Object.freeze({
@@ -108,7 +108,7 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
   }),
   HUNGER: Object.freeze({
     MAX: 100,
-    DECAY_INTERVAL: 10000,
+    DECAY_INTERVAL: 500,
     SEEK_THRESHOLD: 30,
     RECOVERY_AMOUNT: null,
   }),
@@ -223,9 +223,9 @@ function createSpeciesConfig(species) {
       cooldown: 3000,
     },
     chase: {
-      speedMultiplier: null,
-      activationDistance: null,
-      maxDuration: null,
+      speedMultiplier: 2.3,
+      activationDistance: 200,
+      maxDuration: 1200,
     },
     charge: {
       speedMultiplier: species === SPECIES.DIENTUDO ? 1.8 : species === SPECIES.SURUBI ? 2.0 : null,

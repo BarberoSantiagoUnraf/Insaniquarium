@@ -15,6 +15,7 @@ import { createAiDependencies } from '../ai/systemRoles.js';
 import {
   ECONOMY,
   FISH_BY_TOOL,
+  FISH_REMOVAL_REASONS,
   FISH_RULES,
   FISH_TEXTURE,
   FOOD_RULES,
@@ -234,7 +235,10 @@ export default class GameScene extends Phaser.Scene {
     const fish = this.entities.getFishById(this.selectedFishId);
     if (!fish || fish.persistent.lifeState !== LIFE_STATES.ALIVE) {
       this.selectFish(null);
+      return;
     }
+    this.fishInspector?.refreshGrowth(fish);
+    this.fishInspector?.refreshCurrentState(fish);
   }
 
   handleArenaClick(pointer) {
@@ -366,13 +370,17 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  removeFish(fishOrId) {
+  removeFish(fishOrId, { reason } = {}) {
     const fishId = typeof fishOrId === 'object' ? fishOrId?.persistent?.id : fishOrId;
     const fish = this.entities.getFishById(fishId);
     if (!fish) return false;
 
     if (this.selectedFishId === fishId) {
-      this.selectFish(null);
+      const devoured = reason === FISH_REMOVAL_REASONS.DEVOUR;
+      if (devoured && !this.fishInspector?.markFishDevoured(fish)) {
+        this.fishInspector?.clearSelection();
+      }
+      this.selectedFishId = null;
     }
     this.movementController.unregisterFish(fishId);
     this.visionSystem.forgetFish(fishId, this.entities.fishes);

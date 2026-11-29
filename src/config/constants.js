@@ -38,9 +38,20 @@ export const GROWTH_STAGES = Object.freeze({
   OLD: 'old',
 });
 
+export const FISH_STAGE_LABELS = Object.freeze({
+  [GROWTH_STAGES.LARV]: 'Larva',
+  [GROWTH_STAGES.JUVENILE]: 'Juvenil',
+  [GROWTH_STAGES.ADULT]: 'Adulto',
+  [GROWTH_STAGES.OLD]: 'Viejo',
+});
+
 export const LIFE_STATES = Object.freeze({
   ALIVE: 'alive',
   DYING: 'dying',
+});
+
+export const FISH_REMOVAL_REASONS = Object.freeze({
+  DEVOUR: 'devour',
 });
 
 export const FISH_RULES = Object.freeze({
@@ -90,6 +101,7 @@ export const FISH_INSPECTOR = Object.freeze({
   HEIGHT: Object.freeze({ MIN: 150, MAX: 240, RATIO: 0.34 }),
   MARGIN: 12,
   MAX_HISTORY_LINES: 5,
+  DEVOURED_TEXT: 'Estado actual: Devorado',
 });
 
 export const HUD_HEIGHT_RATIO = 0.2;

@@ -14,8 +14,8 @@
 - `src/scenes/PauseScene.js`: menú de pausa superpuesto.
 - `src/ui/GameHud.js`: HUD superior, selección de herramientas y contador.
 - `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo y seleccionado.
-- `src/ui/FishInspectorPanel.js`: panel inferior derecho con pez seleccionado, estado actual e historial de cambios.
-- `src/ui/fishInspectorText.js`: formato del título y etiquetas legibles de estados sin depender de Phaser.
+- `src/ui/FishInspectorPanel.js`: panel inferior derecho con pez seleccionado, estado actual, fase de vida con progreso e historial de cambios.
+- `src/ui/fishInspectorText.js`: formato del título, etiquetas legibles de estados y fases de vida sin depender de Phaser.
 - `src/systems/Wallet.js`: saldo, validación de costo y notificaciones.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
@@ -42,6 +42,9 @@
 - La selección de herramientas es exclusiva y se alterna al volver a pulsar el mismo botón.
 - Los peces solo son seleccionables cuando no hay herramienta activa: al elegir una herramienta se desactiva su interactividad y el clic vuelve a colocar entidades.
 - El título del inspector se deriva de `FISH_DISPLAY_NAME` y `persistent.id`, sin agregar datos persistentes ni nombres aleatorios.
+- El inspector muestra la fase de vida alineada a la derecha en la fila del título con el formato `Larva: X/Y g`; las etiquetas se definen en `FISH_STAGE_LABELS`, los valores salen de `persistent.growthProgress` y `stats.growthThreshold`, y se actualizan desde `GameScene.syncSelectedFish()` aunque no haya transiciones de estado. `OLD` muestra `Viejo` sin progreso.
+- El texto `Estado actual` del inspector usa la etiqueta de `SEEK_FOOD` cuando `transient.isHungry` es `true`, sin importar si el pez busca comida base o caza; si no tiene hambre, usa la etiqueta de `behaviorState`. El historial sigue registrando solo transiciones reales de `behaviorState`.
+- Si el pez seleccionado es consumido por otro pez, `ConsumptionSystem` informa `FISH_REMOVAL_REASONS.DEVOUR` a `GameScene.removeFish()` y el inspector conserva el título con `Estado actual: Devorado`. Los refrescos de fase/estado/historial quedan inactivos mientras el panel esté en modo devorado, y el mensaje se limpia al seleccionar otro pez o al hacer clic en agua.
 - Un `Zone` interactivo cubre solo el área debajo del HUD, por lo que los clics en el HUD no generan entidades.
 - El alimento se administra como una lista de círculos: cae, se detiene en el fondo y se destruye luego de 4 segundos.
 - La Billetera centraliza todas las operaciones económicas y el HUD se suscribe a sus cambios.
@@ -54,15 +57,16 @@
 - La velocidad habitual y de Boost se derivan inversamente proporcionales a la escala individual.
 - La duración y el cooldown del Boost son fijos (600 ms y 3000 ms), no se derivan de la escala individual; `FishAIController` inicia el cooldown al activar el Boost, lo descuenta durante toda la evasión y conserva el estado al finalizar `EVADE` o entrar en `SURRENDER`.
 - Los parámetros no definidos quedan en `null` y los valores necesarios para inicializar están agrupados en `PROVISIONAL_FISH_VALUES`.
-- Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores provisionales, sin pesos definitivos para los tres posteriores a larva.
+- Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores configurados: mojarrita `10/30/90/160`, surubí `15/180/460/1200` y dientudo `12/85/220/660`. `BASE_FOOD_WEIGHT` vale `5`.
 - La evasión tiene la prioridad más alta entre los estados de comportamiento.
 - Toda transición de `behaviorState` pasa por `FishAIController.setBehaviorState()`; el hook `onBehaviorStateChange` se emite solo cuando el estado cambia y el inspector usa las etiquetas de `behaviorStates.js`.
+- `FishAIController.update()` omite entradas cuyo pez no tenga `references.shape`, de modo que un pez eliminado durante el mismo frame no continúa hacia `MovementController.updateEvade()` ni otros comportamientos.
 - El inspector conserva un historial acotado a `FISH_INSPECTOR.MAX_HISTORY_LINES` y se oculta al morir, eliminar o deseleccionar el pez; no registra hambre ni subestados.
 - La escala individual se genera con dos decimales en `0.70-1.30`, se crea una sola vez por entidad y no se regenera al evolucionar; también se aplica al `displaySize`, sin tocar HUD ni economía.
 - `GrowthSystem` acumula peso efectivo ingerido en `persistent.growthProgress`; el peso corporal se deriva de `baseWeightByStage[growthStage] * scale` y se expone como `stats.effectiveWeight`, mientras que `stats.growthThreshold` expone el requisito persistente `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual.
 - El registro de crecimiento ocurre después del consumo confirmado: `FeedingSystem` usa el peso efectivo del alimento base y `FishAIController` toma el peso de la presa real antes de eliminarla mediante `EntityManager`. Los aportes son 100 % y 50 % respectivamente.
 - Una ingesta puede provocar una sola evolución: se cambia la etapa, se reinicia el progreso a cero y se descarta el excedente. Al evolucionar se sortea una sola vez un multiplicador entre `1.05` y `1.30`, se multiplica el requisito anterior del pez y se guarda con `Math.ceil()`. `OLD` no acumula progreso ni genera nuevos requisitos. Las dietas se derivan de la etapa actual, por lo que se aplican de inmediato al evolucionar.
-- No se duplican valores derivados innecesariamente en el pez: `effectiveWeight` se calcula desde configuración y escala; `growthThreshold` es persistente porque cambia de forma aleatoria por pez. `BASE_FOOD_WEIGHT` y los pesos base no larva quedan en `null` hasta definirse.
+- No se duplican valores derivados innecesariamente en el pez: `effectiveWeight` se calcula desde configuración y escala; `growthThreshold` es persistente porque cambia de forma aleatoria por pez. Los pesos de alimento y de todas las etapas ya están configurados; siguen en `null` la regla de instinto a evasión, las zonas de escondite/sombra y la recuperación parcial de hambre.
 - `MovementController` administra rumbo, velocidad, colisiones simples, evasión, `SEEK_FOOD`, `APPROACH_PREY`, `CHASE` y `CHARGE`; `FishAIController` prioriza `EVADE`, orquesta transiciones de caza, cooldown de charge y consumo seguro de presas vía `EntityManager`; `HungerSystem` recupera hambre.
 - `VisionSystem` no cambia estado/movimiento: solo registra contactos visibles, última posición conocida y `recoveryTimer` independiente por contacto.
 - `VisionSystem.forgetFood(foodId, fishes)` elimina contactos de comida por tipo e identificador en todos los peces con visión; `GameScene.removeFood()` lo invoca antes de retirar el alimento de `foods` y destruir su forma, sin alterar selección ni consumo.
