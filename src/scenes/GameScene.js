@@ -215,6 +215,8 @@ export default class GameScene extends Phaser.Scene {
     if (index < 0) {
       return false;
     }
+    const foodId = food?.id ?? food?.shape;
+    this.visionSystem.forgetFood(foodId, this.entities.fishes);
     const [removed] = this.foods.splice(index, 1);
     removed.shape?.destroy?.();
     return true;

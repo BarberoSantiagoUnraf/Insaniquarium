@@ -13,6 +13,7 @@
 - Movimiento habitual de peces: desplazamiento continuo, rumbo aleatorio por intervalos configurables por especie, variación progresiva de rumbo, fluctuación moderada de velocidad, cambio inmediato hacia el centro al tocar bordes y evitación simple de obstáculos fijos.
 - Cadena de caza: `APPROACH_PREY -> CHASE -> CHARGE`; CHARGE activo desde CHASE con distancia `visionRange/3`, conserva presa, usa recuperación visual, consume presa válida una vez vía `EntityManager`, aplica cooldown e integra recuperación de hambre.
 - Sistema de visión por pez: cono 270° (90° ciego posterior) orientado a la cabeza, alcance efectivo isionRange * scale, clasificación de alimento/presa/amenaza/compañero, última posición conocida y temporizador independiente de recuperación visual.
+- Limpieza de referencias de comida: `VisionSystem.forgetFood()` elimina contactos de alimento en todos los peces y `GameScene.removeFood()` lo aplica antes de retirar y destruir la representación visual; eliminar una comida ya removida no produce efectos.
 - Estructura común de datos de peces con identificador, especie, etapa, escala e instinto individuales, separando datos persistentes, temporales y referencias.
 - Registro de todos los peces en EntityManager, incluido el surubí inicial.
 - Configuración independiente para mojarrita, surubí y dientudo, con parámetros no definidos en 
@@ -57,6 +58,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras crecimiento: datos de peces y etapas correctos, SURRENDER 16/16 con detección/evasión, COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 - Verificación de requisitos aleatorios por script Node: 13/13 comprobaciones; inicialización por etapa/escala, requisito por pez, un único sorteo en `1.05-1.30`, cálculo sobre el requisito anterior, redondeo hacia arriba, incremento monótono, evoluciones consecutivas sin incrementos duplicados, estadísticas sin reroll, independencia de `effectiveWeight`, `OLD` sin requisitos nuevos y configuración `null`/inválida segura.
 - Regresiones ejecutadas tras requisitos aleatorios: crecimiento 18/18, consumo 16/16, muerte 23/23, SURRENDER 16/16, COMFORT 10/10, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
+- Verificación de limpieza de comida por script Node: 7/7 comprobaciones; `forgetFood()` elimina contactos visibles y recordados por tipo/id en todos los peces, conserva otros contactos, evita que una comida eliminada vuelva como objetivo y tolera ids inexistentes. `removeFood()` limpia visión, retira del array, destruye el sprite y devuelve `false` sin efectos si ya fue eliminada.
+- Regresiones ejecutadas tras limpieza de comida: ciclo de vida 9/9, consumo 16/16, muerte 23/23, crecimiento 18/18, requisitos 13/13, COMFORT 10/10, SURRENDER 16/16, cardumen 23/23, separación del cardumen sin superposiciones ni salidas del acuario, captura/CHARGE 16/16 y `npm run build` correcto.
 
 ## Pendiente
 

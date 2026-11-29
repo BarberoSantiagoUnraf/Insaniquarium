@@ -2429,3 +2429,56 @@ Comprobar:
 - Evitar errores al eliminar entidades previamente eliminadas.
 
 Al finalizar, informar brevemente los archivos modificados, las funcionalidades completadas y las verificaciones realizadas.
+
+# Instrucción 16.2 — Limpieza de referencias de comida
+
+## Objetivo
+Completar la limpieza de referencias cuando se elimina comida, evitando que los peces conserven contactos hacia entidades que ya no existen.
+
+## Implementación
+
+1. **VisionSystem**
+   - Incorporar `forgetFood(foodId, fishes)`.
+   - Eliminar de `vision.contacts` las referencias cuyo tipo sea `food` y cuyo identificador coincida con `foodId`.
+   - Aplicar la limpieza a todos los peces que tengan datos de visión.
+
+2. **GameScene**
+   - Modificar `removeFood(food)` para que, antes o durante la eliminación, obtenga el identificador de la comida.
+   - Invocar `VisionSystem.forgetFood()` para limpiar los contactos de todos los peces.
+   - Mantener la eliminación actual del array `foods` y la destrucción de la representación visual.
+   - Si la comida ya fue eliminada, devolver `false` sin producir efectos adicionales.
+
+## Restricciones
+- No modificar el funcionamiento general de VisionSystem.
+- No modificar la selección ni el consumo de objetivos.
+- No modificar comportamientos de IA, hambre, crecimiento o movimiento.
+- No modificar la limpieza de referencias de peces.
+- No realizar optimizaciones ni refactorizaciones generales.
+- No realizar commit ni push.
+
+## Verificación
+Comprobar:
+1. Al eliminar comida, desaparece de `GameScene.foods`.
+2. Se destruye su representación visual.
+3. Se eliminan sus contactos de visión en todos los peces.
+4. Una comida eliminada no vuelve a aparecer como objetivo.
+5. Eliminar una comida inexistente no produce errores.
+6. El consumo normal de comida sigue funcionando.
+7. La eliminación de peces y sus referencias sigue funcionando.
+
+Ejecutar las verificaciones disponibles y `npm run build`. Informar qué se ejecutó realmente y sus resultados.
+
+Actualizar `CURRENT_STATE.md`, `ARCHITECTURE.md`, `CHANGELOG.md` y `TASKS.md` únicamente en lo relacionado con este cambio.
+
+Al finalizar, informar brevemente los archivos modificados, las verificaciones realizadas y los problemas pendientes. Esperar revisión antes de continuar.
+
+## Estado final
+
+- Implementación completada sin commit ni push.
+- Archivos modificados: `src/ai/VisionSystem.js`, `src/scenes/GameScene.js`, `Documentation/CURRENT_STATE.md`, `Documentation/ARCHITECTURE.md`, `Documentation/CHANGELOG.md` y `Documentation/TASKS.md`.
+- Funcionalidad: `forgetFood()` elimina contactos de comida por tipo e id en todos los peces con visión; `removeFood()` limpia esos contactos antes de retirar el alimento y destruir su sprite, conservando el retorno `false` si ya fue eliminada.
+- Verificación específica: script Node ad-hoc 7/7 comprobaciones OK (contactos visibles y recordados, conservación de otros contactos, comida eliminada sin objetivo, id inexistente y flujo de `removeFood()`).
+- Regresiones: ciclo de vida 9/9, consumo 16/16, muerte 23/23, crecimiento 18/18, requisitos 13/13, COMFORT 10/10, SURRENDER 16/16, cardumen 23/23, separación sin solapamientos ni salidas del acuario y captura/CHARGE 16/16.
+- Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
+- Problema encontrado: la comprobación de retorno a `ROAM` del script de SURRENDER era intermitente porque el ciclo aleatorio de COMFORT podía iniciarse justo al finalizar la rendición; se estabilizó el script forzando la fase `activity` en ese caso, sin modificar comportamiento de juego.
+- Limitación pendiente: no se ejecuta `GameScene` completa en Node por dependencias Phaser/DOM; la cobertura se realizó con scripts unitarios, comprobación estática y build.

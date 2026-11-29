@@ -156,6 +156,20 @@ export default class VisionSystem {
     }
   }
 
+  forgetFood(foodId, fishes) {
+    for (const fish of fishes) {
+      const contacts = fish.transient.vision?.contacts;
+      if (!contacts) {
+        continue;
+      }
+      for (const [key, contact] of contacts.entries()) {
+        if (contact.type === 'food' && contact.id === foodId) {
+          contacts.delete(key);
+        }
+      }
+    }
+  }
+
   getVisibleByCategory(fish, category) {
     return [...fish.transient.vision.contacts.values()].filter(
       (contact) => contact.visible && contact.category === category,
