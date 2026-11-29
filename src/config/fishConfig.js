@@ -107,6 +107,15 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     OSCILLATION: Object.freeze({ amplitude: 1.5, period: 2200 }),
     ORIENTATION_OSCILLATION: Object.freeze({ amplitude: 0.05, period: 2800 }),
   }),
+  HUNGER: Object.freeze({
+    MAX: 100,
+    DECAY_INTERVAL: 10000,
+    SEEK_THRESHOLD: 30,
+    RECOVERY_AMOUNT: null,
+  }),
+  SURVIVAL: Object.freeze({
+    MAX_DURATION: 180000,
+  }),
   DEATH: Object.freeze({
     ROTATION: Math.PI,
     ROTATION_DURATION: 700,
@@ -244,13 +253,13 @@ function createSpeciesConfig(species) {
     },
     baseWeightByStage: { ...PROVISIONAL_FISH_VALUES.BASE_WEIGHT_BY_SPECIES[species] },
     hunger: {
-      max: null,
-      decayInterval: null,
-      seekThreshold: null,
-      recoveryAmount: null,
+      max: PROVISIONAL_FISH_VALUES.HUNGER.MAX,
+      decayInterval: PROVISIONAL_FISH_VALUES.HUNGER.DECAY_INTERVAL,
+      seekThreshold: PROVISIONAL_FISH_VALUES.HUNGER.SEEK_THRESHOLD,
+      recoveryAmount: PROVISIONAL_FISH_VALUES.HUNGER.RECOVERY_AMOUNT,
     },
     survival: {
-      maxDuration: null,
+      maxDuration: PROVISIONAL_FISH_VALUES.SURVIVAL.MAX_DURATION,
     },
     death: {
       rotation: PROVISIONAL_FISH_VALUES.DEATH.ROTATION,

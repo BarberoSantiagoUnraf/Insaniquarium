@@ -2584,3 +2584,245 @@ Al finalizar, informar los archivos modificados, las verificaciones realizadas y
 - Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
 - Limitación pendiente: no se ejecuta `GameScene` completa en Node por dependencias Phaser/DOM; la cobertura se realizó con scripts unitarios, comprobación estática y build.
 
+# Etapa 17 — Auditoría de parámetros pendientes de configuración
+
+## Objetivo
+
+Realizar un inventario técnico de los parámetros de configuración del proyecto, identificando cuáles están pendientes de definición, cuáles son provisionales y qué funcionalidades dependen de ellos.
+
+Esta etapa es exclusivamente de análisis. No modificar código ni documentación.
+
+## 1. Archivos y sistemas a revisar
+
+Revisar, como mínimo:
+
+- `src/config/fishConfig.js`
+- `src/config/constants.js`
+- `src/config/fishData.js`
+- `src/ai/FishAIController.js`
+- `src/systems/HungerSystem.js`
+- `src/systems/GrowthSystem.js`
+- `src/systems/FeedingSystem.js`
+- `src/systems/MovementController.js` o su ubicación real.
+- Sistemas de visión, evasión, caza, confort, rendición y cardumen.
+- `Documentation/CURRENT_STATE.md`
+- `Documentation/TASKS.md`
+
+Seguir las referencias de configuración hasta sus usos reales. No asumir que un parámetro está activo simplemente porque tiene un valor asignado.
+
+## 2. Clasificación obligatoria
+
+Clasificar cada parámetro en una de estas categorías:
+
+- **Pendiente (`null`):** todavía no tiene un valor definido.
+- **Provisional:** tiene un valor asignado, pero todavía necesita ajuste o aprobación definitiva.
+- **Definitivo:** su valor o comportamiento ya fue aprobado y no está pendiente de balance.
+- **Preparado para integración futura:** depende de sistemas o elementos que todavía no existen.
+
+## 3. Inventario por sistema
+
+Organizar los resultados por sistema:
+
+1. Hambre y supervivencia.
+2. Alimentación básica.
+3. Crecimiento y pesos.
+4. Aproximación y persecución (`APPROACH_PREY` / `CHASE`).
+5. Embestida (`CHARGE`).
+6. Evasión (`EVADE` y Boost).
+7. Confort (`COMFORT`).
+8. Rendición (`SURRENDER`).
+9. Cardumen.
+10. Movimiento y visión.
+11. Muerte y otros parámetros relacionados.
+
+Para cada parámetro informar:
+
+- Nombre exacto en el código.
+- Valor actual.
+- Especies o etapas afectadas.
+- Unidad, si corresponde.
+- Sistema que lo utiliza.
+- Qué comportamiento habilita o modifica.
+- Consecuencia concreta de mantenerlo en `null` o utilizar su valor provisional.
+- Si bloquea una funcionalidad completa o solamente afecta su balance.
+
+## 4. Dependencias funcionales
+
+Identificar especialmente:
+
+- Qué parámetros impiden que los peces tengan hambre y busquen alimento.
+- Qué parámetros impiden activar CHASE.
+- Qué parámetros impiden que el crecimiento tenga pesos corporales definidos.
+- Qué parámetros impiden activar o modificar la evasión según `Instinct`.
+- Qué parámetros ya permiten que los comportamientos funcionen, aunque sus valores sean provisionales.
+
+Diferenciar claramente entre:
+- Funcionalidad implementada pero inactiva.
+- Funcionalidad activa con valores provisionales.
+- Funcionalidad preparada para una integración futura.
+- Funcionalidad que todavía requiere implementación.
+
+No confundir parámetros pendientes de balance con funcionalidades incompletas.
+
+## 5. Prioridad sugerida
+
+Sin modificar valores, proponer un orden de definición basado en dependencias funcionales.
+
+Justificar qué convendría definir primero para poder probar correctamente el resto del juego.
+
+No elegir valores ni fórmulas en nombre del usuario.
+
+## 6. Restricciones
+
+- No modificar ningún archivo.
+- No asignar valores a parámetros `null`.
+- No cambiar valores provisionales.
+- No implementar funcionalidades.
+- No optimizar código.
+- No crear abstracciones ni refactorizar sistemas.
+- No realizar commit ni push.
+
+## 7. Entrega
+
+Presentar un informe estructurado con:
+
+1. Resumen general.
+2. Inventario completo por sistema.
+3. Funcionalidades bloqueadas y sus dependencias.
+4. Parámetros provisionales que ya están activos.
+5. Elementos preparados para integración futura.
+6. Orden recomendado para definir los parámetros pendientes.
+7. Archivos y secciones revisados.
+
+Si un parámetro no puede rastrearse hasta su uso real, indicarlo expresamente en lugar de asumir su función.
+
+**Criterio principal:** obtener una visión precisa de qué falta definir para completar y probar los sistemas existentes, sin introducir decisiones de diseño o balance.
+
+# Etapa 18 — Definición del sistema de hambre y supervivencia
+
+## Objetivo
+Definir el funcionamiento del sistema de hambre y supervivencia para poder activar posteriormente la búsqueda de alimento, sin implementar cambios todavía.
+
+## Alcance
+Revisar exclusivamente:
+- `HungerSystem.js`
+- `FishAIController.js` (integración del hambre y búsqueda de alimento)
+- `fishConfig.js`
+- Configuración y estados relacionados con hambre y supervivencia.
+
+## 1. Hambre
+Analizar y definir el propósito de:
+
+- `hunger.max`: cantidad máxima de hambre.
+- `hunger.decayInterval`: tiempo entre decrementos de hambre.
+- `hunger.seekThreshold`: nivel a partir del cual el pez busca alimento.
+
+Determinar cómo se relacionan entre sí y cómo debería funcionar el ciclo normal del hambre.
+
+## 2. Búsqueda de alimento
+Verificar el funcionamiento existente y establecer las condiciones necesarias para que un pez pase a buscar alimento.
+
+Definir:
+- Cuándo comienza la búsqueda.
+- Cuándo deja de buscar.
+- Qué ocurre si encuentra y consume alimento.
+- Qué ocurre si no encuentra alimento.
+- Cómo se relaciona el hambre con los comportamientos existentes.
+
+No modificar los comportamientos de movimiento ni la lógica de selección de objetivos.
+
+## 3. Supervivencia
+Analizar `survival.maxDuration` y determinar su funcionamiento esperado:
+
+- Cuándo comienza el temporizador de supervivencia.
+- Cómo avanza.
+- Qué sucede si el pez consume alimento antes de agotarse.
+- Qué sucede cuando el temporizador llega a su límite.
+- Cómo se conecta con el sistema de muerte existente.
+
+Mantener la muerte por hambre como un evento poco frecuente; el juego debe conservar su enfoque cozy.
+
+## 4. recoveryAmount
+Determinar si `hunger.recoveryAmount` tiene sentido en el sistema actual.
+
+Actualmente el consumo reinicia el hambre a su valor máximo. Analizar si `recoveryAmount` debería:
+- Eliminarse de la configuración.
+- Mantenerse sin uso para una futura implementación.
+- Utilizarse en el sistema actual.
+
+No implementar ninguna de estas opciones todavía. Presentar la recomendación y sus consecuencias.
+
+## 5. Entregable
+Presentar una propuesta concreta que incluya:
+
+- Funcionamiento final del ciclo de hambre.
+- Relación entre hambre, búsqueda de alimento y supervivencia.
+- Comportamiento al consumir alimento o presas.
+- Comportamiento al no encontrar alimento.
+- Definición funcional de cada parámetro.
+- Recomendación sobre `recoveryAmount`.
+- Identificación de cualquier contradicción o dependencia con el código actual.
+
+Separar claramente las reglas de comportamiento de los valores numéricos.
+
+## Restricciones
+- No modificar código.
+- No asignar valores numéricos definitivos.
+- No modificar documentación.
+- No implementar CHASE, CHARGE ni depredación.
+- No modificar crecimiento, evasión, confort, cardumen ni movimiento.
+- No realizar optimizaciones.
+- No crear commits ni hacer push.
+
+Realizar únicamente el análisis y presentar el informe. Esperar aprobación antes de continuar.
+
+# Etapa 18.1 — Configuración de hambre y supervivencia
+
+## Objetivo
+Asignar los valores iniciales aprobados para hambre y supervivencia, habilitando su funcionamiento sin modificar otros sistemas.
+
+## Valores
+
+Aplicar los mismos valores a mojarrita, surubí y dientudo:
+
+- `hunger.max`: 100
+- `hunger.decayInterval`: 10 segundos
+- `hunger.seekThreshold`: 30
+- `survival.maxDuration`: 180 segundos
+- `hunger.recoveryAmount`: `null` (reservado, sin uso)
+
+## Comportamiento esperado
+
+- El hambre comienza en su valor máximo.
+- Pierde 1 punto cada 10 segundos.
+- Al llegar a 30 o menos, el pez se considera hambriento.
+- En ese momento se activa la búsqueda de alimento y comienza el temporizador de supervivencia.
+- La supervivencia continúa independientemente del behaviorState actual.
+- Al consumir alimento o presa válida, el hambre vuelve a 100 y ambos temporizadores se reinician.
+- Si la supervivencia alcanza 180 segundos, se notifica la muerte al sistema existente.
+- No modificar prioridades de IA, CHASE, CHARGE, EVADE, SURRENDER ni COMFORT.
+- `recoveryAmount` no debe utilizarse.
+
+## Restricciones
+
+- Modificar únicamente la configuración necesaria para activar estos parámetros.
+- No refactorizar sistemas.
+- No modificar otros valores provisionales.
+- No realizar optimizaciones.
+- No modificar documentación ajena a esta etapa.
+
+## Verificación
+
+Comprobar:
+1. Inicialización en 100.
+2. Descenso correcto por intervalos de 10 segundos.
+3. Activación de hambre en el umbral de 30.
+4. Inicio y progreso del temporizador de supervivencia.
+5. Reinicio de ambos temporizadores tras consumir.
+6. Muerte al agotarse la supervivencia.
+7. Compatibilidad con alimento y presas.
+8. Que `recoveryAmount` siga sin utilizarse.
+
+Ejecutar build y las comprobaciones pertinentes.
+
+Entregar informe de archivos modificados, resultados y cualquier problema encontrado. No realizar commit ni push.
