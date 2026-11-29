@@ -235,7 +235,6 @@ function createSpeciesConfig(species) {
     },
     evadeDuration: PROVISIONAL_FISH_VALUES.EVASION_DURATION_BASE[species],
     school: species === SPECIES.MOJARRITA ? { ...PROVISIONAL_FISH_VALUES.SCHOOL } : null,
-    maxChaseDuration: null,
     comfort: {
       activityDuration: PROVISIONAL_FISH_VALUES.COMFORT.ACTIVITY_DURATION[species],
       restDuration: PROVISIONAL_FISH_VALUES.COMFORT.REST_DURATION[species],
@@ -345,11 +344,7 @@ export function deriveFishStats(species, scale, growthStage, growthRequirement) 
           cohesionDistance: FISH_DERIVATION.scaledValue(config.school.cohesionDistance, scale),
         }
       : null,
-    chaseSpeed: FISH_DERIVATION.boostedSpeed(
-      config.habitualSpeed,
-      config.chase?.speedMultiplier ?? null,
-      scale,
-    ),
+    chaseSpeedMultiplier: config.chase?.speedMultiplier ?? null,
     chaseActivationDistance: FISH_DERIVATION.scaledValue(config.chase?.activationDistance ?? null, scale),
     chaseMaxDuration: FISH_DERIVATION.scaledValue(config.chase?.maxDuration ?? null, scale),
     chargeSpeed: FISH_DERIVATION.boostedSpeed(

@@ -64,6 +64,7 @@
 - Heading y orientación visual están desacoplados: el movimiento actualiza posición/rumbo; la orientación solo cambia por operaciones explícitas de facing (`setFacingOrientation`/actualización desde heading objetivo), no por el desplazamiento. Retroceder conserva orientación.
 - La clasificación usa una única fuente de dietas en `fishConfig.js` (`FISH_DIETS`, `canConsumeFish`, `canConsumeBaseFood`): presa/amenaza por dieta y etapa, compañero por misma especie. El alimento base se detecta visualmente; `consumable` depende de la dieta/etapa. No usa peso/escala para depredación.
 - El movimiento usa valores provisionales por especie para velocidad e intervalo de rumbo, centralizados en `fishConfig.js`.
+- La relación de configuración recomendada entre umbrales de caza es `CHARGE < CHASE <= visionRange`, donde `CHARGE` se deriva de `visionRange / 3`. Es una pauta de balance documentada, no una validación obligatoria en código.
 
 ## Capas de renderizado
 

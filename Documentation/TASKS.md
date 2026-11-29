@@ -3030,3 +3030,270 @@ Indicar:
 - Confirmación de que no se modificaron parámetros, prioridades ni documentación.
 - Cualquier limitación o caso que no haya podido verificarse.
 
+# Etapa 19.3 — Revisión técnica de parámetros de CHASE
+
+Realizá una auditoría exclusivamente de lectura sobre la configuración y derivación de los parámetros de CHASE.
+
+## 1. Velocidad y escalado
+
+Investigar en `fishConfig.js` y `MovementController.js`:
+
+- Cómo se calcula `habitualSpeed`.
+- Cómo se calcula `chaseSpeed`.
+- Qué representa `scale` y de dónde proviene.
+- Cuántas veces se aplica la división por `scale`.
+- Cómo se utiliza `chaseSpeed` durante el movimiento.
+- Qué relación existe entre velocidad configurada y velocidad efectiva en pantalla.
+
+Evaluar si la fórmula actual:
+
+`habitualSpeed * speedMultiplier / scale²`
+
+es intencional o si existe una doble aplicación accidental del escalado.
+
+Proponer una fórmula coherente que mantenga la velocidad relativa respecto de `habitualSpeed`, explicando sus consecuencias.
+
+## 2. Interpretación de speedMultiplier
+
+Analizar:
+- Comportamiento con multiplicadores mayores que 1.
+- Comportamiento con multiplicador igual a 1.
+- Comportamiento con multiplicadores menores que 1.
+- Efecto de `Math.max(base, chaseSpeed)` en `getChaseSpeed()`.
+
+Proponer una regla funcional clara para el multiplicador, sin asignar un valor concreto.
+
+## 3. Duración de CHASE
+
+Investigar:
+- Unidad utilizada por `chase.maxDuration`.
+- Cómo se acumula `chase.timer`.
+- En qué momento comienza y termina el temporizador.
+- Si la duración se reinicia al recuperar visión o cambiar de posición objetivo.
+- Si existe alguna interacción con CHARGE, EVADE, SURRENDER o el sistema de supervivencia.
+
+Confirmar qué unidad debería utilizarse para configurar el valor.
+
+## 4. Distancia de activación
+
+Investigar:
+- Cómo se deriva `chase.activationDistance`.
+- Qué escala utiliza.
+- Cómo se compara con la distancia real entre peces.
+- Cómo se relaciona con `visionRange`.
+- Cómo se relaciona con el umbral de activación de CHARGE (`visionRange / 3`).
+
+Determinar si ambos parámetros cumplen funciones distintas y si pueden configurarse independientemente.
+
+## 5. Parámetro obsoleto
+
+Revisar todas las referencias de `maxChaseDuration`.
+
+Confirmar:
+- Si continúa sin consumidores.
+- Si su eliminación requiere modificar algún sistema o solamente la configuración.
+- Si existe alguna dependencia indirecta.
+
+## Restricciones
+
+- No modificar código.
+- No modificar configuraciones.
+- No modificar documentación.
+- No asignar valores numéricos.
+- No ejecutar refactors ni optimizaciones.
+- No realizar commits.
+
+## Informe esperado
+
+Presentar:
+1. Fórmulas actuales y fórmulas recomendadas.
+2. Unidades de cada parámetro.
+3. Comportamiento esperado de cada multiplicador.
+4. Diferencias entre distancia de activación de CHASE y distancia de CHARGE.
+5. Confirmación sobre `maxChaseDuration`.
+6. Archivos y métodos involucrados.
+7. Especificación técnica consolidada para la futura implementación.
+
+Distinguir claramente lo comprobado mediante lectura del código de las recomendaciones de diseño.
+
+# Etapa 19.4 — Definición funcional definitiva de CHASE
+
+Realizá un análisis exclusivamente de lectura para consolidar las decisiones de diseño de CHASE.
+
+## 1. Multiplicador de velocidad
+
+Evaluar estas dos alternativas:
+
+**Alternativa A — Factor relativo puro**
+- `speedMultiplier > 1`: persecución más rápida.
+- `speedMultiplier = 1`: misma velocidad habitual.
+- `speedMultiplier < 1`: persecución más lenta.
+- La velocidad habitual conserva su variación aleatoria actual de ±8 %.
+- La velocidad efectiva de persecución se calcula multiplicando esa velocidad habitual efectiva por `speedMultiplier`.
+
+**Alternativa B — Acelerador mínimo**
+- `speedMultiplier >= 1`.
+- La persecución nunca es más lenta que el movimiento habitual.
+- Se conserva la lógica actual de `Math.max(base, chaseSpeed)`.
+- Los valores menores que 1 no tienen utilidad funcional.
+
+Comparar simplicidad, coherencia y consecuencias para el comportamiento. Recomendar una alternativa sin asignar valores concretos.
+
+## 2. Escalado individual
+
+Evaluar el comportamiento actual:
+- Duración: `maxDuration * scale`.
+- Distancia: `activationDistance * scale`.
+- Velocidad: una única aplicación de `scale` en la velocidad habitual derivada.
+
+Determinar si conviene mantener el escalado de duración y distancia o hacer que sean constantes para todos los peces.
+
+Considerar que `scale` representa tanto tamaño visual como variación individual de tamaño.
+
+## 3. Duración de persecución
+
+Consolidar:
+- Unidad de configuración: milisegundos.
+- Inicio del temporizador en `startChase()`.
+- Avance mediante `delta`.
+- No se reinicia al recuperar visión ni al cambiar la posición conocida de la presa.
+- Una nueva persecución inicia un temporizador nuevo.
+
+Evaluar si esta regla debe mantenerse sin excepciones.
+
+## 4. Distancia de activación
+
+Consolidar:
+- `activationDistance` como distancia máxima para iniciar CHASE.
+- Unidad: píxeles del escenario antes del escalado individual.
+- Escalado mediante `scale`.
+- Relación recomendada: `CHARGE < CHASE <= visionRange`.
+
+Determinar si esta relación debe ser una regla de diseño documentada o una validación obligatoria del código.
+
+## 5. Parámetro obsoleto
+
+Confirmar la eliminación de `maxChaseDuration` de la configuración, considerando que no tiene consumidores funcionales.
+
+No eliminarlo todavía.
+
+## 6. Informe esperado
+
+Entregar:
+1. Alternativa recomendada para `speedMultiplier`, con fórmula funcional.
+2. Decisión recomendada sobre escalado individual.
+3. Reglas definitivas de duración.
+4. Reglas definitivas de distancia y relación con CHARGE.
+5. Confirmación de eliminación de `maxChaseDuration`.
+6. Especificación técnica consolidada, lista para una futura etapa de implementación.
+
+## Restricciones
+
+- No modificar código, configuración ni documentación.
+- No asignar valores numéricos.
+- No ejecutar build ni pruebas.
+- No realizar refactors, optimizaciones ni commits.
+- Diferenciar hechos comprobados de recomendaciones de diseño.
+
+# Etapa 19.5 — Implementación de configuración y velocidad de CHASE
+
+Implementá exclusivamente los cambios definidos en la especificación de la Etapa 19.4.
+
+## 1. Multiplicador de velocidad
+
+Modificar `MovementController.getChaseSpeed()` para aplicar `speedMultiplier` como factor relativo puro sobre la velocidad habitual efectiva.
+
+Fórmula requerida:
+
+`velocidadCHASE = getCurrentSpeed() * speedMultiplier`
+
+Comportamiento:
+- Multiplicador mayor que 1: persecución más rápida.
+- Multiplicador igual a 1: misma velocidad habitual efectiva.
+- Multiplicador menor que 1: persecución más lenta.
+- Conservar la variación aleatoria actual de ±8 %.
+- No agregar un segundo mínimo de velocidad después de aplicar el multiplicador.
+- Eliminar la comparación `Math.max(base, chaseSpeed)`.
+
+Revisar `stats.chaseSpeed` y `FISH_DERIVATION.boostedSpeed()`:
+- Evitar mantener cálculos redundantes o engañosos.
+- No cambiar la fórmula de `habitualSpeed`.
+- Mantener una sola aplicación de `scale`.
+- Si `stats.chaseSpeed` deja de ser necesario, eliminarlo únicamente si se confirma que no tiene otros consumidores.
+
+## 2. Escalado individual
+
+Conservar las derivaciones actuales:
+- `chase.maxDuration * scale`.
+- `chase.activationDistance * scale`.
+- Velocidad habitual con una sola división por `scale`.
+
+No cambiar el rango ni la generación de `scale`.
+
+## 3. Duración de CHASE
+
+No modificar el funcionamiento actual:
+- Configuración en milisegundos.
+- Temporizador iniciado en `startChase()`.
+- Avance mediante `delta`.
+- No reiniciar al recuperar visión ni al actualizar la posición conocida de la presa.
+- Una nueva persecución inicia un temporizador nuevo.
+
+## 4. Distancia de activación
+
+Mantener:
+- `activationDistance` configurada en píxeles antes del escalado individual.
+- Comparación actual `distance <= chaseActivationDistance`.
+- Umbral de CHARGE independiente, derivado de `visionRange / 3`.
+
+Documentar la regla de diseño:
+
+`CHARGE < CHASE <= visionRange`
+
+Esta relación es una recomendación de configuración, no una validación obligatoria del código.
+
+## 5. Parámetro obsoleto
+
+Eliminar `maxChaseDuration` de `fishConfig.js`.
+
+Antes de eliminarlo, comprobar todas sus referencias en el código fuente. No modificar otros parámetros ni documentación no relacionada.
+
+## 6. Restricciones estrictas
+
+- No asignar valores numéricos a parámetros de CHASE.
+- No modificar `chase.maxDuration`, `chase.activationDistance` ni `chase.speedMultiplier`.
+- No cambiar la adquisición, readquisición o finalización de persecuciones.
+- No introducir cooldown de CHASE.
+- No modificar prioridades ni interrupciones de EVADE, SURRENDER, CHARGE o COMFORT.
+- No modificar el sistema de hambre, supervivencia o consumo.
+- No realizar optimizaciones ni refactors ajenos al alcance.
+- No realizar commits ni push.
+- No modificar archivos de documentación fuera de la documentación estrictamente necesaria para registrar la relación de diseño acordada.
+
+## 7. Verificación
+
+Ejecutar pruebas focalizadas para comprobar:
+1. Multiplicador mayor que 1 aumenta la velocidad.
+2. Multiplicador igual a 1 conserva la velocidad habitual efectiva.
+3. Multiplicador menor que 1 reduce la velocidad.
+4. La variación aleatoria habitual se conserva antes de aplicar el multiplicador.
+5. `scale` no se aplica dos veces.
+6. La duración y distancia mantienen su escalado actual.
+7. La eliminación de `maxChaseDuration` no deja referencias funcionales rotas.
+
+Ejecutar también `npm run build`.
+
+## 8. Informe final
+
+Informar:
+- Archivos modificados.
+- Cambios realizados por archivo.
+- Fórmula final de velocidad.
+- Referencias eliminadas.
+- Pruebas ejecutadas y resultados.
+- Resultado del build.
+- Advertencias existentes, si las hubiera.
+- Estado de `git status`.
+
+No realizar commit.
+

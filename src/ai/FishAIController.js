@@ -597,7 +597,7 @@ export default class FishAIController {
 
   isChaseConfigured(fish) {
     const stats = fish.stats ?? {};
-    return isPositiveNumber(stats.chaseSpeed)
+    return isPositiveNumber(stats.chaseSpeedMultiplier)
       && isPositiveNumber(stats.chaseActivationDistance)
       && isPositiveNumber(stats.chaseMaxDuration);
   }

@@ -101,9 +101,9 @@ export default class MovementController {
   getChaseSpeed(entry, delta) {
     const base = this.getCurrentSpeed(entry, delta);
     if (base === null) return null;
-    const chaseSpeed = entry.fish.stats?.chaseSpeed;
-    if (isFiniteNumber(chaseSpeed) && chaseSpeed > 0) {
-      return Math.max(base, chaseSpeed);
+    const multiplier = entry.fish.stats?.chaseSpeedMultiplier;
+    if (isFiniteNumber(multiplier) && multiplier > 0) {
+      return base * multiplier;
     }
     return base;
   }
