@@ -38,6 +38,8 @@ export default class EntityManager {
   }
 
   clear() {
-    this.fishes.length = 0;
+    for (const fish of [...this.fishes]) {
+      this.removeFish(fish.persistent.id);
+    }
   }
 }

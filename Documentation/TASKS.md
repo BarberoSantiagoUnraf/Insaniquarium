@@ -2384,3 +2384,48 @@ Ejecutar las pruebas disponibles y `npm run build`. Informar qué pruebas se eje
 Actualizar la documentación técnica correspondiente.
 
 No realizar commit ni push. Presentar archivos modificados, implementación, pruebas y posibles limitaciones. Esperar revisión antes de continuar.
+
+# Instrucción 16.1 — Ciclo de vida de entidades
+
+## Objetivo
+Completar el ciclo de vida de peces y comida, garantizando que su creación y eliminación mantengan el estado del juego consistente.
+
+## 1. Creación
+- Mantener los mecanismos actuales de creación de peces y comida.
+- Asegurar que las entidades creadas queden correctamente registradas en sus respectivos sistemas.
+- Evitar entidades duplicadas durante su creación.
+
+## 2. Eliminación de peces
+Al eliminar un pez:
+- Eliminarlo de `EntityManager`.
+- Destruir su representación visual.
+- Desregistrarlo de `MovementController`.
+- Limpiar las referencias que otros sistemas mantengan sobre él, cuando corresponda.
+- Evitar que siga participando en la IA, visión, consumo o actualización.
+
+## 3. Eliminación de comida
+Al eliminar comida:
+- Eliminarla de `GameScene.foods`.
+- Destruir su representación visual.
+- Evitar que siga siendo detectada, consumida o actualizada.
+
+## 4. Limpieza general
+- Corregir `EntityManager.clear()` para que no deje peces ni sprites activos o referencias residuales.
+- Garantizar que la limpieza de la escena no deje entidades activas.
+- Evitar errores por intentar eliminar una entidad que ya fue eliminada.
+
+## 5. Restricciones
+- No modificar comportamientos de IA, alimentación, crecimiento, hambre ni movimiento.
+- No implementar optimizaciones de rendimiento.
+- No realizar refactorizaciones generales.
+- Reutilizar la arquitectura actual y modificar únicamente lo necesario para completar este ciclo de vida.
+
+## 6. Verificación
+Comprobar:
+- Crear y eliminar peces repetidamente.
+- Crear y eliminar comida repetidamente.
+- Eliminar peces mediante consumo y muerte.
+- Ejecutar limpieza general sin dejar entidades activas.
+- Evitar errores al eliminar entidades previamente eliminadas.
+
+Al finalizar, informar brevemente los archivos modificados, las funcionalidades completadas y las verificaciones realizadas.

@@ -322,9 +322,26 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  clearFoods() {
+    for (const food of [...this.foods]) {
+      this.removeFood(food);
+    }
+    this.foods.length = 0;
+  }
+
+  clearFishes() {
+    for (const fish of [...this.entities.fishes]) {
+      this.removeFish(fish.persistent.id);
+    }
+    this.fish = null;
+    this.initialFish = null;
+  }
+
   cleanup() {
     this.scale.off('resize', this.layout, this);
-    this.unsubscribeWallet();
+    this.unsubscribeWallet?.();
+    this.clearFoods();
+    this.clearFishes();
     this.movementController.clear();
     this.entities.clear();
     this.hud.destroy();
