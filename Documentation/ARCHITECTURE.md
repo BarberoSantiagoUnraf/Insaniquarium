@@ -48,6 +48,7 @@
 - Los datos del pez se dividen en `persistent`, `transient` y `references`; las referencias a entidades no se consideran persistibles.
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.
 - La velocidad habitual y de Boost se derivan inversamente proporcionales a la escala individual.
+- La duración y el cooldown del Boost son fijos (600 ms y 3000 ms), no se derivan de la escala individual; `FishAIController` inicia el cooldown al activar el Boost, lo descuenta durante toda la evasión y conserva el estado al finalizar `EVADE` o entrar en `SURRENDER`.
 - Los parámetros no definidos quedan en `null` y los valores necesarios para inicializar están agrupados en `PROVISIONAL_FISH_VALUES`.
 - Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores provisionales, sin pesos definitivos para los tres posteriores a larva.
 - La evasión tiene la prioridad más alta entre los estados de comportamiento.

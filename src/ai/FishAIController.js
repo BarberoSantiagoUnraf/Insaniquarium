@@ -900,6 +900,21 @@ export default class FishAIController {
       && threat
       && threat.id === surrender.threatId;
 
+    if (evasion.active && evasion.boostActive) {
+      evasion.boostTimer += delta;
+      const boostDuration = fish.stats?.boostDuration;
+      if (boostDuration !== null && evasion.boostTimer >= boostDuration) {
+        evasion.boostActive = false;
+        evasion.boostTimer = 0;
+      }
+    }
+    if (evasion.boostCooldownTimer > 0) {
+      evasion.boostCooldownTimer = Math.max(0, evasion.boostCooldownTimer - delta);
+    }
+    if (evasion.active && this.canActivateBoost(fish)) {
+      this.activateBoost(entry);
+    }
+
     if (threat && !sameSurrenderThreat) {
       evasion.threatLastPosition = { ...threat.position };
       if (!evasion.active && shouldTriggerEvasion(fish)) {
@@ -914,17 +929,6 @@ export default class FishAIController {
     }
 
     evasion.timer += delta;
-    if (evasion.boostActive) {
-      evasion.boostTimer += delta;
-      const boostDuration = fish.stats?.boostDuration;
-      if (boostDuration !== null && evasion.boostTimer >= boostDuration) {
-        evasion.boostActive = false;
-        evasion.boostTimer = 0;
-        evasion.boostCooldownTimer = 0;
-      }
-    } else if (evasion.boostCooldownTimer > 0) {
-      evasion.boostCooldownTimer = Math.max(0, evasion.boostCooldownTimer - delta);
-    }
 
     if (this.canStartSurrender(fish) && threat && evasion.timer >= fish.stats.surrender.resistanceDuration) {
       this.startSurrender(entry, threat);
@@ -1000,9 +1004,11 @@ export default class FishAIController {
     evasion.duration = duration;
     evasion.threatId = threat.id;
     evasion.threatLastPosition = { ...threat.position };
-    evasion.boostActive = this.canUseBoost(fish);
+    evasion.boostActive = false;
     evasion.boostTimer = 0;
-    evasion.boostCooldownTimer = 0;
+    if (this.canActivateBoost(fish)) {
+      this.activateBoost(entry);
+    }
     this.movementController.beginEvade(entry, threat.position);
   }
 
@@ -1011,6 +1017,18 @@ export default class FishAIController {
     return [boostSpeed, boostDuration, boostCooldown].every(
       (value) => typeof value === 'number' && Number.isFinite(value) && value > 0,
     );
+  }
+
+  canActivateBoost(fish) {
+    return this.canUseBoost(fish) && (fish.transient.evasion.boostCooldownTimer ?? 0) <= 0;
+  }
+
+  activateBoost(entry) {
+    const fish = entry.fish;
+    const evasion = fish.transient.evasion;
+    evasion.boostActive = true;
+    evasion.boostTimer = 0;
+    evasion.boostCooldownTimer = fish.stats.boostCooldown;
   }
 
   clearEvasion(entry) {
@@ -1023,7 +1041,6 @@ export default class FishAIController {
     evasion.threatLastPosition = null;
     evasion.boostActive = false;
     evasion.boostTimer = 0;
-    evasion.boostCooldownTimer = 0;
     this.movementController.endEvade(entry);
   }
 

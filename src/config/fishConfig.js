@@ -210,10 +210,9 @@ function createSpeciesConfig(species) {
     visionRange: PROVISIONAL_FISH_VALUES.VISION_RANGE[species],
     visualRecoveryTime: PROVISIONAL_FISH_VALUES.VISUAL_RECOVERY_TIME[species],
     boost: {
-      // Provisional: boost disponible para evasión sin introducir mecánica completa de boost.
       speedMultiplier: 1.6,
-      duration: null,
-      cooldown: null,
+      duration: 600,
+      cooldown: 3000,
     },
     chase: {
       speedMultiplier: null,
@@ -328,8 +327,8 @@ export function deriveFishStats(species, scale, growthStage, growthRequirement) 
       config.boost.speedMultiplier,
       scale,
     ),
-    boostDuration: FISH_DERIVATION.scaledValue(config.boost.duration, scale),
-    boostCooldown: FISH_DERIVATION.scaledValue(config.boost.cooldown, scale),
+    boostDuration: config.boost.duration,
+    boostCooldown: config.boost.cooldown,
     evadeDuration: FISH_DERIVATION.scaledValue(config.evadeDuration, scale),
     school: config.school
       ? {

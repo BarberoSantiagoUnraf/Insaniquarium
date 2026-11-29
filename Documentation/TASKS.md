@@ -2482,3 +2482,105 @@ Al finalizar, informar brevemente los archivos modificados, las verificaciones r
 - Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
 - Problema encontrado: la comprobación de retorno a `ROAM` del script de SURRENDER era intermitente porque el ciclo aleatorio de COMFORT podía iniciarse justo al finalizar la rendición; se estabilizó el script forzando la fase `activity` en ese caso, sin modificar comportamiento de juego.
 - Limitación pendiente: no se ejecuta `GameScene` completa en Node por dependencias Phaser/DOM; la cobertura se realizó con scripts unitarios, comprobación estática y build.
+# Instrucción 16.3 — Evaluación de rendimiento y detección
+
+## Objetivo
+Evaluar el rendimiento de los sistemas actuales e identificar posibles problemas al aumentar la cantidad de peces y comida.
+
+No implementar optimizaciones todavía.
+
+## 1. Sistemas a revisar
+- `VisionSystem`: recorridos de peces y comida, detección y actualización de contactos.
+- `FishAIController`: consultas de objetivos y actualización de comportamientos.
+- `MovementController`: actualización y sincronización de movimiento.
+- `EntityManager`: consultas y recorridos de entidades.
+- `GameScene`: orden y frecuencia de actualización de sistemas.
+
+## 2. Aspectos a evaluar
+- Recorridos repetidos sobre las mismas entidades.
+- Cálculos de distancia redundantes.
+- Consultas que puedan repetirse innecesariamente durante un mismo ciclo.
+- Operaciones que aumenten significativamente con la cantidad de peces.
+- Creación innecesaria de objetos o estructuras temporales.
+- Posibles problemas al aumentar simultáneamente peces y comida.
+
+## 3. Criterios
+- Priorizar problemas que puedan afectar el funcionamiento real.
+- Diferenciar problemas comprobados de riesgos potenciales.
+- No considerar una operación problemática únicamente por ser repetitiva.
+- No proponer sistemas complejos sin justificar su necesidad.
+- No modificar el comportamiento actual de los peces.
+
+## 4. Restricciones
+- No implementar optimizaciones.
+- No modificar la arquitectura.
+- No refactorizar sistemas.
+- No cambiar algoritmos de visión, movimiento o IA.
+- No agregar dependencias.
+- No realizar commit ni push.
+
+## 5. Entrega
+Presentar un informe breve con:
+
+1. Problemas reales identificados y evidencia.
+2. Riesgos potenciales, separados de los problemas comprobados.
+3. Sistemas que no necesitan cambios.
+4. Optimizaciones que podrían justificarse posteriormente, ordenadas por prioridad.
+5. Archivos que sería necesario modificar en una futura etapa.
+
+No modificar archivos del proyecto ni documentación en esta evaluación.
+
+Esperar revisión antes de continuar.
+
+# Instrucción 04 — Corrección del Boost de evasión
+
+## Objetivo
+Completar la configuración y el funcionamiento temporal del Boost de evasión, sin modificar el comportamiento general de EVADE.
+
+## Parámetros
+- Duración del Boost: `0.6` segundos.
+- Cooldown: `3.0` segundos.
+- El cooldown comienza en el momento de activar el Boost.
+
+## Implementación
+1. Configurar los valores anteriores en el lugar correspondiente de la configuración del sistema.
+2. Al activarse EVADE, permitir que el Boost se active únicamente si su cooldown terminó.
+3. Mantener el impulso del Boost durante un máximo de 0.6 segundos.
+4. Al finalizar la duración, retirar el impulso adicional del Boost y permitir que continúe el movimiento normal de evasión.
+5. Impedir nuevas activaciones durante los 3 segundos posteriores a la activación anterior.
+6. Mantener el comportamiento normal de EVADE aunque el Boost esté en cooldown.
+
+## Restricciones
+- No modificar las prioridades de estados de IA.
+- No modificar la detección de amenazas.
+- No modificar la dirección ni los criterios de evasión.
+- No modificar otros comportamientos de movimiento.
+- No introducir nuevos sistemas innecesarios.
+- No realizar optimizaciones generales.
+- No realizar commit ni push.
+
+## Verificación
+Comprobar:
+1. El Boost se activa al comenzar una evasión cuando está disponible.
+2. El impulso adicional dura como máximo 0.6 segundos.
+3. El Boost no puede reactivarse durante los 3 segundos de cooldown.
+4. Puede volver a activarse una vez finalizado el cooldown, si continúa una situación de evasión.
+5. La evasión normal sigue funcionando durante el cooldown.
+6. No quedan impulsos residuales al finalizar el Boost.
+
+Ejecutar las verificaciones disponibles y `npm run build`.
+
+Actualizar la documentación únicamente en lo relacionado con este cambio.
+
+Al finalizar, informar los archivos modificados, las verificaciones realizadas y cualquier problema pendiente. Esperar revisión antes de continuar.
+
+## Estado final
+
+- Implementación completada sin commit ni push.
+- Archivos modificados: `src/config/fishConfig.js`, `src/ai/FishAIController.js`, `Documentation/CURRENT_STATE.md`, `Documentation/ARCHITECTURE.md`, `Documentation/CHANGELOG.md` y `Documentation/TASKS.md`.
+- Funcionalidad: duración del Boost 600 ms y cooldown 3000 ms sin escala; el cooldown comienza al activarse el Boost, se descuenta durante toda la evasión y se conserva al finalizar `EVADE` o entrar en `SURRENDER`. El Boost se activa solo con cooldown disponible, se retira al vencer la duración sin alterar la evasión y puede reactivarse si la evasión continúa después del cooldown.
+- Verificación específica: script Node ad-hoc 12/12 comprobaciones OK (duración/cooldown sin escala, activación, velocidad de Boost, retiro del impulso, evasión normal durante cooldown, no reactivación anticipada y reactivación al finalizar cooldown).
+- Regresiones: ciclo de vida 9/9, limpieza de comida 7/7, consumo 16/16, muerte 23/23, crecimiento 18/18, requisitos 13/13, COMFORT 10/10, SURRENDER 16/16, cardumen 23/23, separación sin solapamientos ni salidas del acuario y captura/CHARGE 16/16.
+- Build: `cmd /c npm run build` correcto, con advertencia de chunk >500 kB por Phaser; `dist/` restaurado después de la verificación.
+- Limitación pendiente: no se ejecuta `GameScene` completa en Node por dependencias Phaser/DOM; la cobertura se realizó con scripts unitarios, comprobación estática y build.
+
