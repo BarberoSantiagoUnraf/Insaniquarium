@@ -102,6 +102,7 @@ export default class FishAIController {
     growthSystem = null,
     consumptionSystem = null,
     onDeath = null,
+    onBehaviorStateChange = null,
   } = {}) {
     this.movementController = movementController;
     this.hungerSystem = hungerSystem;
@@ -110,6 +111,15 @@ export default class FishAIController {
     this.growthSystem = growthSystem;
     this.consumptionSystem = consumptionSystem;
     this.onDeath = onDeath;
+    this.onBehaviorStateChange = onBehaviorStateChange;
+  }
+
+  setBehaviorState(fish, nextState) {
+    const previousState = fish?.transient?.behaviorState;
+    if (!fish || previousState === nextState) return false;
+    fish.transient.behaviorState = nextState;
+    this.onBehaviorStateChange?.(fish, previousState, nextState);
+    return true;
   }
 
   update(delta, bounds, { foods = [], fishes = [] } = {}) {
@@ -192,7 +202,7 @@ export default class FishAIController {
         if (!targetPosition || !this.canApproachPrey(fish)) {
           this.clearPreyTarget(fish);
           this.clearChase(fish);
-          fish.transient.behaviorState = this.canSeekFood(fish) ? BEHAVIOR_STATES.SEEK_FOOD : BEHAVIOR_STATES.ROAM;
+          this.setBehaviorState(fish, this.canSeekFood(fish) ? BEHAVIOR_STATES.SEEK_FOOD : BEHAVIOR_STATES.ROAM);
           fish.transient.isSeekingFood = fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD;
           if (fish.transient.behaviorState === BEHAVIOR_STATES.ROAM) {
             this.movementController.updateRoam(entry, delta);
@@ -227,96 +237,6 @@ export default class FishAIController {
         this.movementController.updateRoam(entry, delta, this.getSchoolHeading(fish, fishes, entry, delta));
       }
     }
-
-    this.applySchoolSeparation(fishes);
-  }
-
-  applySchoolSeparation(fishes) {
-    for (let pass = 0; pass < 4; pass += 1) {
-      const candidates = this.collectSchoolOverlaps(fishes);
-      if (candidates.length === 0) return;
-
-      const offsets = new Map();
-      for (const candidate of candidates) {
-        const offset = this.getSchoolSeparationOffset(
-          candidate.fish,
-          candidate.shape,
-          candidate.radius,
-          candidate.margin,
-          candidate.companions,
-        );
-        if (offset.x !== 0 || offset.y !== 0) offsets.set(candidate.entry, offset);
-      }
-      if (offsets.size === 0) return;
-
-      for (const candidate of candidates) {
-        const offset = offsets.get(candidate.entry);
-        if (!offset) continue;
-        const limits = this.movementController.getBounds(candidate.entry);
-        candidate.shape.x = Math.min(limits.maxX, Math.max(limits.minX, candidate.shape.x + offset.x));
-        candidate.shape.y = Math.min(limits.maxY, Math.max(limits.minY, candidate.shape.y + offset.y));
-        this.movementController.syncFish(candidate.entry);
-        if (candidate.fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
-          candidate.fish.transient.comfort.anchor = {
-            x: candidate.shape.x,
-            y: candidate.shape.y,
-          };
-        }
-      }
-    }
-  }
-
-  collectSchoolOverlaps(fishes) {
-    const candidates = [];
-    for (const entry of this.movementController.entries.values()) {
-      const fish = entry.fish;
-      const state = fish.transient.behaviorState;
-      if (!isFishAlive(fish)
-        || (state !== BEHAVIOR_STATES.ROAM && state !== BEHAVIOR_STATES.COMFORT)
-        || !this.canSchool(fish)) continue;
-      const shape = fish.references?.shape;
-      const radius = this.getFishRadius(fish);
-      const config = fish.stats.school;
-      if (!shape || radius === null || !config || !entry.bounds) continue;
-      const margin = isValidNumber(config.separationMargin) ? Math.max(0, config.separationMargin) : 0;
-      const companions = [];
-
-      for (const other of fishes) {
-        if (other === fish || !isFishAlive(other) || other.persistent.species !== fish.persistent.species) continue;
-        const otherPosition = this.getPhysicalPosition(other);
-        const otherRadius = this.getFishRadius(other);
-        if (!otherPosition || otherRadius === null) continue;
-        const distance = Math.hypot(shape.x - otherPosition.x, shape.y - otherPosition.y);
-        const breathingRoom = ((fish.persistent.id + other.persistent.id) % 4) * 0.5;
-        if (distance >= radius + otherRadius + margin + breathingRoom) continue;
-        companions.push({ fish: other, radius: otherRadius });
-      }
-
-      if (companions.length > 0) candidates.push({ entry, fish, shape, radius, margin, companions });
-    }
-    return candidates;
-  }
-
-  getSchoolSeparationOffset(fish, shape, radius, margin, companions) {
-    let x = 0;
-    let y = 0;
-    for (const companion of companions) {
-      const otherPosition = this.getPhysicalPosition(companion.fish);
-      if (!otherPosition) continue;
-      const dx = shape.x - otherPosition.x;
-      const dy = shape.y - otherPosition.y;
-      const distance = Math.hypot(dx, dy);
-      const breathingRoom = ((fish.persistent.id + companion.fish.persistent.id) % 4) * 0.5;
-      const minDistance = radius + companion.radius + margin + breathingRoom;
-      if (distance >= minDistance) continue;
-      const overlap = minDistance - distance;
-      const angle = distance > 0.001
-        ? Math.atan2(dy, dx)
-        : (fish.persistent.id < companion.fish.persistent.id ? 0 : Math.PI);
-      x += Math.cos(angle) * overlap;
-      y += Math.sin(angle) * overlap;
-    }
-    return { x, y };
   }
 
   updateBehaviorState(fish, fishes, delta) {
@@ -331,7 +251,7 @@ export default class FishAIController {
       if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
         this.endComfort(fish);
         this.clearFeedingTarget(fish);
-        fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
+        this.setBehaviorState(fish, BEHAVIOR_STATES.APPROACH_PREY);
         fish.transient.isSeekingFood = true;
         if (this.canStartChase(fish, fishes)) {
           this.startChase(fish);
@@ -341,7 +261,7 @@ export default class FishAIController {
       if (this.canSeekFood(fish)) {
         this.endComfort(fish);
         this.clearFeedingTarget(fish);
-        fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
+        this.setBehaviorState(fish, BEHAVIOR_STATES.SEEK_FOOD);
         fish.transient.isSeekingFood = true;
         return;
       }
@@ -395,7 +315,7 @@ export default class FishAIController {
 
     if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
       this.clearFeedingTarget(fish);
-      fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.APPROACH_PREY);
       fish.transient.isSeekingFood = true;
       if (this.canStartChase(fish, fishes)) {
         this.startChase(fish);
@@ -406,7 +326,7 @@ export default class FishAIController {
     if (this.canSeekFood(fish)) {
       this.clearPreyTarget(fish);
       this.clearChase(fish);
-      fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.SEEK_FOOD);
       fish.transient.isSeekingFood = true;
       return;
     }
@@ -416,7 +336,7 @@ export default class FishAIController {
       this.clearPreyTarget(fish);
       this.clearChase(fish);
       fish.transient.isSeekingFood = false;
-      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
     }
 
     if (fish.transient.behaviorState === BEHAVIOR_STATES.ROAM && this.shouldStartComfort(fish, fishes, delta)) {
@@ -515,7 +435,7 @@ export default class FishAIController {
 
   startComfort(fish) {
     this.movementController.resetComfortOrientation(fish);
-    fish.transient.behaviorState = BEHAVIOR_STATES.COMFORT;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.COMFORT);
     fish.transient.isSeekingFood = false;
     fish.transient.comfort.interrupted = false;
     fish.transient.comfort.anchor = null;
@@ -532,7 +452,7 @@ export default class FishAIController {
       ? this.getRandomComfortDuration(fish, COMFORT_PHASES.ACTIVITY)
       : null;
     if (fish.transient.behaviorState === BEHAVIOR_STATES.COMFORT) {
-      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
     }
     fish.transient.isSeekingFood = false;
   }
@@ -558,7 +478,7 @@ export default class FishAIController {
       : null;
     comfort.anchor = null;
     comfort.interrupted = false;
-    fish.transient.behaviorState = BEHAVIOR_STATES.COMFORT;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.COMFORT);
     fish.transient.isSeekingFood = false;
     return true;
   }
@@ -623,7 +543,7 @@ export default class FishAIController {
     chase.timer = 0;
     chase.duration = fish.stats.chaseMaxDuration;
     chase.targetId = fish.transient.prey?.targetId ?? null;
-    fish.transient.behaviorState = BEHAVIOR_STATES.CHASE;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.CHASE);
     fish.transient.isSeekingFood = true;
   }
 
@@ -775,12 +695,14 @@ export default class FishAIController {
       const companionRadius = this.getFishRadius(companion.fish);
       if (selfRadius === null || companionRadius === null) continue;
       const margin = isValidNumber(config.separationMargin) ? Math.max(0, config.separationMargin) : 0;
-      const minDistance = selfRadius + companionRadius + margin;
+      const factor = isValidNumber(config.preferredDistanceFactor) ? Math.max(0, config.preferredDistanceFactor) : 0;
+      const breathingRoom = ((fish.persistent.id + companion.fish.persistent.id) % 4) * 0.5;
+      const preferredDistance = (selfRadius + companionRadius) * factor + margin + breathingRoom;
       const dx = selfPosition.x - companion.position.x;
       const dy = selfPosition.y - companion.position.y;
       const distance = Math.hypot(dx, dy);
-      if (distance >= minDistance) continue;
-      const strength = (minDistance - distance) / minDistance;
+      if (distance >= preferredDistance) continue;
+      const strength = (preferredDistance - distance) / preferredDistance;
       const away = distance > 0.001
         ? { x: dx / distance, y: dy / distance }
         : { x: Math.random() - 0.5, y: Math.random() - 0.5 };
@@ -842,7 +764,7 @@ export default class FishAIController {
     if (fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD && !this.canSeekFood(fish)) {
       this.clearFeedingTarget(fish);
       fish.transient.isSeekingFood = false;
-      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
     }
   }
 
@@ -868,7 +790,7 @@ export default class FishAIController {
       this.startEvasion(entry, threat);
       return;
     }
-    fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
     fish.transient.isSeekingFood = false;
   }
 
@@ -944,7 +866,7 @@ export default class FishAIController {
     surrender.duration = fish.stats.surrender.duration;
     surrender.threatId = threat.id;
     surrender.anchor = null;
-    fish.transient.behaviorState = BEHAVIOR_STATES.SURRENDER;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.SURRENDER);
     fish.transient.isSeekingFood = false;
     this.movementController.beginSurrender(entry);
     return true;
@@ -980,7 +902,7 @@ export default class FishAIController {
     this.clearFeedingTarget(fish);
     this.clearSchool(fish);
     this.suspendComfort(fish);
-    fish.transient.behaviorState = BEHAVIOR_STATES.EVADE;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.EVADE);
     evasion.active = true;
     evasion.timer = 0;
     evasion.duration = duration;
@@ -1032,16 +954,16 @@ export default class FishAIController {
     const fishes = [...this.movementController.entries.values()].map((item) => item.fish);
     this.clearChase(fish);
     if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
-      fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.APPROACH_PREY);
       fish.transient.isSeekingFood = true;
       if (this.canStartChase(fish, fishes)) {
         this.startChase(fish);
       }
     } else if (this.canSeekFood(fish)) {
-      fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.SEEK_FOOD);
       fish.transient.isSeekingFood = true;
     } else {
-      fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
       fish.transient.isSeekingFood = false;
     }
   }
@@ -1086,7 +1008,7 @@ export default class FishAIController {
 
   startCharge(fish, targetInfo) {
     this.clearChase(fish);
-    fish.transient.behaviorState = BEHAVIOR_STATES.CHARGE;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.CHARGE);
     fish.transient.isSeekingFood = true;
     fish.transient.charge.active = true;
     fish.transient.charge.timer = 0;
@@ -1142,7 +1064,7 @@ export default class FishAIController {
 
   stopBehavior(fish) {
     const state = fish.transient;
-    state.behaviorState = BEHAVIOR_STATES.ROAM;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
     state.isHungry = false;
     state.isSeekingFood = false;
     state.evasion.active = false;
@@ -1265,7 +1187,7 @@ export default class FishAIController {
       if (target) {
         this.movementController.updateApproachPrey(entry, delta, target.position);
       } else {
-        fish.transient.behaviorState = this.canSeekFood(fish) ? BEHAVIOR_STATES.SEEK_FOOD : BEHAVIOR_STATES.ROAM;
+        this.setBehaviorState(fish, this.canSeekFood(fish) ? BEHAVIOR_STATES.SEEK_FOOD : BEHAVIOR_STATES.ROAM);
         fish.transient.isSeekingFood = fish.transient.behaviorState === BEHAVIOR_STATES.SEEK_FOOD;
         if (fish.transient.behaviorState === BEHAVIOR_STATES.ROAM) this.movementController.updateRoam(entry, delta);
         else this.movementController.updateSeekFood(entry, delta, this.getSeekFoodTargetPosition(fish));
@@ -1293,7 +1215,7 @@ export default class FishAIController {
     this.clearPreyTarget(fish);
     if (this.canApproachPrey(fish) && this.hasValidPreyTarget(fish, fishes)) {
       this.clearFeedingTarget(fish);
-      fish.transient.behaviorState = BEHAVIOR_STATES.APPROACH_PREY;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.APPROACH_PREY);
       fish.transient.isSeekingFood = true;
       if (this.canStartChase(fish, fishes)) {
         this.startChase(fish);
@@ -1302,12 +1224,12 @@ export default class FishAIController {
     }
     if (this.canSeekFood(fish)) {
       this.clearFeedingTarget(fish);
-      fish.transient.behaviorState = BEHAVIOR_STATES.SEEK_FOOD;
+      this.setBehaviorState(fish, BEHAVIOR_STATES.SEEK_FOOD);
       fish.transient.isSeekingFood = true;
       return;
     }
     this.clearFeedingTarget(fish);
     fish.transient.isSeekingFood = false;
-    fish.transient.behaviorState = BEHAVIOR_STATES.ROAM;
+    this.setBehaviorState(fish, BEHAVIOR_STATES.ROAM);
   }
 }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import FishAIController from '../ai/FishAIController.js';
 import VisionSystem from '../ai/VisionSystem.js';
 import GameHud from '../ui/GameHud.js';
+import FishInspectorPanel from '../ui/FishInspectorPanel.js';
 import Wallet from '../systems/Wallet.js';
 import EntityManager from '../entities/EntityManager.js';
 import MovementController from '../systems/MovementController.js';
@@ -59,6 +60,9 @@ export default class GameScene extends Phaser.Scene {
       growthSystem: this.growthSystem,
       consumptionSystem: this.consumptionSystem,
       onDeath: (fish) => this.beginDeath(fish),
+      onBehaviorStateChange: (fish, previousState, nextState) => {
+        this.fishInspector?.addStateChange(fish, previousState, nextState);
+      },
     });
     this.aiDependencies = createAiDependencies(this.entities);
     this.aiDependencies.movementController = this.movementController;
@@ -68,10 +72,11 @@ export default class GameScene extends Phaser.Scene {
     this.aiDependencies.growthSystem = this.growthSystem;
     this.aiDependencies.consumptionSystem = this.consumptionSystem;
     this.aiDependencies.fishAiController = this.fishAiController;
-    this.initialFish = this.createInitialFish();
-    this.fish = this.initialFish.references.shape;
     this.foods = [];
     this.activeTool = null;
+    this.selectedFishId = null;
+    this.initialFish = this.createInitialFish();
+    this.fish = this.initialFish.references.shape;
     this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
 
     this.hud = new GameHud(this, {
@@ -79,6 +84,7 @@ export default class GameScene extends Phaser.Scene {
       onPause: () => this.openPauseMenu(),
     });
     this.unsubscribeWallet = this.wallet.subscribe((balance) => this.hud.setBalance(balance));
+    this.fishInspector = new FishInspectorPanel(this);
 
     this.arenaZone = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setInteractive();
     this.arenaZone.on('pointerdown', (pointer) => this.handleArenaClick(pointer));
@@ -123,6 +129,7 @@ export default class GameScene extends Phaser.Scene {
     });
 
     this.hud.layout(width, height);
+    this.fishInspector?.layout(width, height, hudHeight);
   }
 
   getArenaBounds(width = this.scale.width, height = this.scale.height) {
@@ -148,6 +155,7 @@ export default class GameScene extends Phaser.Scene {
     });
     this.updateDeathAnimations(delta);
     this.pruneDestroyedFishReferences();
+    this.syncSelectedFish();
 
     for (let index = this.foods.length - 1; index >= 0; index -= 1) {
       const food = this.foods[index];
@@ -175,10 +183,63 @@ export default class GameScene extends Phaser.Scene {
   selectTool(tool) {
     this.activeTool = this.activeTool === tool ? null : tool;
     this.hud.setActiveTool(this.activeTool);
+    this.setAllFishSelectionInteractive();
+  }
+
+  setAllFishSelectionInteractive() {
+    this.entities.fishes.forEach((fish) => this.setFishSelectionInteractive(fish));
+  }
+
+  setFishSelectionInteractive(fish, enabled = !this.activeTool) {
+    const shape = fish?.references?.shape;
+    if (!shape) return;
+
+    if (enabled) {
+      if (shape.input) {
+        shape.input.enabled = true;
+      } else {
+        shape.setInteractive({ useHandCursor: true });
+      }
+      return;
+    }
+
+    if (shape.input) {
+      shape.input.enabled = false;
+    }
+  }
+
+  selectFish(fishOrId) {
+    if (this.activeTool && fishOrId !== null && fishOrId !== undefined) return;
+
+    const fishId = typeof fishOrId === 'object' ? fishOrId?.persistent?.id : fishOrId;
+    if (fishId === null || fishId === undefined) {
+      this.selectedFishId = null;
+      this.fishInspector?.clearSelection();
+      return;
+    }
+
+    const fish = this.entities.getFishById(fishId);
+    if (!fish || fish.persistent.lifeState !== LIFE_STATES.ALIVE) {
+      this.selectedFishId = null;
+      this.fishInspector?.clearSelection();
+      return;
+    }
+
+    this.selectedFishId = fishId;
+    this.fishInspector?.selectFish(fish);
+  }
+
+  syncSelectedFish() {
+    if (this.selectedFishId === null) return;
+    const fish = this.entities.getFishById(this.selectedFishId);
+    if (!fish || fish.persistent.lifeState !== LIFE_STATES.ALIVE) {
+      this.selectFish(null);
+    }
   }
 
   handleArenaClick(pointer) {
     if (!this.activeTool) {
+      this.selectFish(null);
       return;
     }
 
@@ -237,7 +298,10 @@ export default class GameScene extends Phaser.Scene {
   createFishSprite(species, fish) {
     const { x, y } = fish.transient.position;
     const shape = this.add.image(x, y, FISH_TEXTURE[species]).setDepth(FISH_RULES.DEPTH);
+    shape.setData('fishId', fish.persistent.id);
+    shape.on('pointerdown', () => this.selectFish(fish.persistent.id));
     fish.references.shape = shape;
+    this.setFishSelectionInteractive(fish);
     return shape;
   }
 
@@ -281,6 +345,9 @@ export default class GameScene extends Phaser.Scene {
     const entry = this.movementController.entries.get(fish.persistent.id);
     if (!entry) return false;
 
+    if (this.selectedFishId === fish.persistent.id) {
+      this.selectFish(null);
+    }
     fish.persistent.lifeState = LIFE_STATES.DYING;
     this.fishAiController.stopBehavior(fish);
     this.visionSystem.forgetFish(fish.persistent.id, this.entities.fishes);
@@ -304,6 +371,9 @@ export default class GameScene extends Phaser.Scene {
     const fish = this.entities.getFishById(fishId);
     if (!fish) return false;
 
+    if (this.selectedFishId === fishId) {
+      this.selectFish(null);
+    }
     this.movementController.unregisterFish(fishId);
     this.visionSystem.forgetFish(fishId, this.entities.fishes);
     this.fishAiController.forgetFish(fishId);
@@ -332,6 +402,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   clearFishes() {
+    this.selectFish(null);
     for (const fish of [...this.entities.fishes]) {
       this.removeFish(fish.persistent.id);
     }
@@ -347,5 +418,6 @@ export default class GameScene extends Phaser.Scene {
     this.movementController.clear();
     this.entities.clear();
     this.hud.destroy();
+    this.fishInspector?.destroy();
   }
 }

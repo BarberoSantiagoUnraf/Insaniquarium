@@ -14,6 +14,8 @@
 - `src/scenes/PauseScene.js`: menú de pausa superpuesto.
 - `src/ui/GameHud.js`: HUD superior, selección de herramientas y contador.
 - `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo y seleccionado.
+- `src/ui/FishInspectorPanel.js`: panel inferior derecho con pez seleccionado, estado actual e historial de cambios.
+- `src/ui/fishInspectorText.js`: formato del título y etiquetas legibles de estados sin depender de Phaser.
 - `src/systems/Wallet.js`: saldo, validación de costo y notificaciones.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
@@ -23,10 +25,10 @@
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
 - `src/entities/EntityManager.js`: registro, ids únicos, consulta y eliminación segura de peces activos.
-- `src/ai/FishAIController.js`: coordina comportamiento individual; hoy ejecuta ROAM delegando en movimiento.
+- `src/ai/FishAIController.js`: coordina comportamiento individual, centraliza transiciones de estado y notifica cambios al inspector.
 - `src/ai/VisionSystem.js`: percepción visual, clasificación de contactos y recuperación visual.
 - `src/ai/visionTypes.js`: categorías de visión y constantes del campo visual.
-- `src/ai/behaviorStates.js`: estados de comportamiento y prioridades.
+- `src/ai/behaviorStates.js`: estados de comportamiento, prioridades y etiquetas legibles para el inspector.
 - `src/ai/systemRoles.js`: responsabilidades y dependencias de los sistemas de IA.
 
 ## Decisiones
@@ -38,6 +40,8 @@
 - `UiButton.resize()` devuelve `this` para permitir encadenar `.setPosition()`.
 - El `hitArea` de `UiButton` usa `(0, 0, width, height)` porque Phaser ya suma el `displayOrigin` del Container.
 - La selección de herramientas es exclusiva y se alterna al volver a pulsar el mismo botón.
+- Los peces solo son seleccionables cuando no hay herramienta activa: al elegir una herramienta se desactiva su interactividad y el clic vuelve a colocar entidades.
+- El título del inspector se deriva de `FISH_DISPLAY_NAME` y `persistent.id`, sin agregar datos persistentes ni nombres aleatorios.
 - Un `Zone` interactivo cubre solo el área debajo del HUD, por lo que los clics en el HUD no generan entidades.
 - El alimento se administra como una lista de círculos: cae, se detiene en el fondo y se destruye luego de 4 segundos.
 - La Billetera centraliza todas las operaciones económicas y el HUD se suscribe a sus cambios.
@@ -52,6 +56,8 @@
 - Los parámetros no definidos quedan en `null` y los valores necesarios para inicializar están agrupados en `PROVISIONAL_FISH_VALUES`.
 - Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores provisionales, sin pesos definitivos para los tres posteriores a larva.
 - La evasión tiene la prioridad más alta entre los estados de comportamiento.
+- Toda transición de `behaviorState` pasa por `FishAIController.setBehaviorState()`; el hook `onBehaviorStateChange` se emite solo cuando el estado cambia y el inspector usa las etiquetas de `behaviorStates.js`.
+- El inspector conserva un historial acotado a `FISH_INSPECTOR.MAX_HISTORY_LINES` y se oculta al morir, eliminar o deseleccionar el pez; no registra hambre ni subestados.
 - La escala individual se genera con dos decimales en `0.70-1.30`, se crea una sola vez por entidad y no se regenera al evolucionar; también se aplica al `displaySize`, sin tocar HUD ni economía.
 - `GrowthSystem` acumula peso efectivo ingerido en `persistent.growthProgress`; el peso corporal se deriva de `baseWeightByStage[growthStage] * scale` y se expone como `stats.effectiveWeight`, mientras que `stats.growthThreshold` expone el requisito persistente `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual.
 - El registro de crecimiento ocurre después del consumo confirmado: `FeedingSystem` usa el peso efectivo del alimento base y `FishAIController` toma el peso de la presa real antes de eliminarla mediante `EntityManager`. Los aportes son 100 % y 50 % respectivamente.
@@ -71,6 +77,7 @@
 - Fondo: profundidad 0.
 - Peces: profundidad 10.
 - Alimento: profundidad 20.
+- Inspector de peces: profundidad 90.
 - HUD: profundidad 100.
 - Menú de pausa: escena separada por encima de `GameScene`.
 

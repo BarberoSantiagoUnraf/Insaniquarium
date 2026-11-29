@@ -164,12 +164,6 @@ export default class MovementController {
       Math.max(limits.minY, comfortState.anchor.y + Math.cos(phase * 0.7) * oscillation.amplitude * 0.5),
     );
 
-    const orientation = comfort?.orientationOscillation;
-    if (isFiniteNumber(orientation?.amplitude) && isFiniteNumber(orientation?.period) && orientation.period > 0) {
-      const orientationPhase = (elapsed / orientation.period) * Math.PI * 2;
-      shape.rotation = Math.sin(orientationPhase) * orientation.amplitude;
-    }
-
     this.syncFish(entry);
   }
 
@@ -206,12 +200,6 @@ export default class MovementController {
       limits.maxY,
       Math.max(limits.minY, surrenderState.anchor.y + Math.cos(phase * 0.7) * oscillation.amplitude * 0.5),
     );
-
-    const orientation = surrender?.orientationOscillation;
-    if (isFiniteNumber(orientation?.amplitude) && isFiniteNumber(orientation?.period) && orientation.period > 0) {
-      const orientationPhase = (elapsed / orientation.period) * Math.PI * 2;
-      shape.rotation = Math.sin(orientationPhase) * orientation.amplitude;
-    }
 
     this.syncFish(entry);
   }

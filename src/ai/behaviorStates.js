@@ -9,6 +9,17 @@ export const BEHAVIOR_STATES = Object.freeze({
   SURRENDER: 'surrender',
 });
 
+export const BEHAVIOR_STATE_LABELS = Object.freeze({
+  [BEHAVIOR_STATES.ROAM]: 'Deambulando',
+  [BEHAVIOR_STATES.SEEK_FOOD]: 'Hambriento',
+  [BEHAVIOR_STATES.APPROACH_PREY]: 'Buscando presa',
+  [BEHAVIOR_STATES.CHASE]: 'Persiguiendo',
+  [BEHAVIOR_STATES.CHARGE]: 'Preparando ataque',
+  [BEHAVIOR_STATES.EVADE]: 'Huyendo',
+  [BEHAVIOR_STATES.COMFORT]: 'Descansando',
+  [BEHAVIOR_STATES.SURRENDER]: 'Rindiéndose',
+});
+
 export const BEHAVIOR_PRIORITY = Object.freeze({
   [BEHAVIOR_STATES.ROAM]: 1,
   [BEHAVIOR_STATES.SEEK_FOOD]: 2,

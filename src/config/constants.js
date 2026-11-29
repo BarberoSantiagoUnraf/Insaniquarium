@@ -25,6 +25,12 @@ export const SPECIES = Object.freeze({
   DIENTUDO: 'dientudo',
 });
 
+export const FISH_DISPLAY_NAME = Object.freeze({
+  [SPECIES.MOJARRITA]: 'Mojarrita',
+  [SPECIES.SURUBI]: 'Surubí',
+  [SPECIES.DIENTUDO]: 'Dientudo',
+});
+
 export const GROWTH_STAGES = Object.freeze({
   LARV: 'larva',
   JUVENILE: 'juvenile',
@@ -76,6 +82,14 @@ export const FOOD_RULES = Object.freeze({
   FALL_SPEED: 70,
   REST_DURATION: 4000,
   BOTTOM_PADDING: 4,
+});
+
+export const FISH_INSPECTOR = Object.freeze({
+  DEPTH: 90,
+  WIDTH: Object.freeze({ MIN: 220, MAX: 340, RATIO: 0.28 }),
+  HEIGHT: Object.freeze({ MIN: 150, MAX: 240, RATIO: 0.34 }),
+  MARGIN: 12,
+  MAX_HISTORY_LINES: 5,
 });
 
 export const HUD_HEIGHT_RATIO = 0.2;
