@@ -56,6 +56,7 @@
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.
 - La velocidad habitual y de Boost se derivan inversamente proporcionales a la escala individual.
 - La duración y el cooldown del Boost son fijos (600 ms y 3000 ms), no se derivan de la escala individual; `FishAIController` inicia el cooldown al activar el Boost, lo descuenta durante toda la evasión y conserva el estado al finalizar `EVADE` o entrar en `SURRENDER`.
+- El Boost de alimentación reutiliza `boostSpeed`, `boostDuration` y `boostCooldown`, pero usa temporizadores propios en `transient.feeding`, independientes del Boost de evasión. Se activa solo con comida base visible y consumible mientras el pez está en `SEEK_FOOD`; no agrega un estado de comportamiento ni cambia la dieta. `MovementController.updateSeekFood()` aplica `boostSpeed` mediante `getSeekFoodSpeed()` mientras el impulso está activo. Al salir de `SEEK_FOOD` o consumir comida se retira el impulso sin reiniciar el cooldown; `stopBehavior()` reinicia todos los temporizadores.
 - Los parámetros no definidos quedan en `null` y los valores necesarios para inicializar están agrupados en `PROVISIONAL_FISH_VALUES`.
 - Los cuatro estadios son larva, juvenil, adulto y viejo; `baseWeightByStage` contempla los cuatro con valores configurados: mojarrita `10/30/90/160`, surubí `15/180/460/1200` y dientudo `12/85/220/660`. `BASE_FOOD_WEIGHT` vale `5`.
 - La evasión tiene la prioridad más alta entre los estados de comportamiento.

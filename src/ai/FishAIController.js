@@ -75,6 +75,21 @@ function getFoodTarget(fish) {
   return selected;
 }
 
+function getVisibleFoodTarget(fish) {
+  const contacts = fish.transient.vision?.contacts;
+  if (!contacts) return null;
+  let selected = null;
+  for (const contact of contacts.values()) {
+    if (contact.type !== 'food' || contact.category !== VISION_CATEGORIES.FOOD) continue;
+    if (contact.visible !== true || contact.consumable !== true) continue;
+    const distance = contact.distance ?? Infinity;
+    if (!selected || distance < selected.distance) {
+      selected = contact;
+    }
+  }
+  return selected;
+}
+
 function getPreyTarget(fish, allFishes) {
   const contacts = fish.transient.vision?.contacts;
   if (!contacts) return null;
@@ -118,6 +133,9 @@ export default class FishAIController {
     const previousState = fish?.transient?.behaviorState;
     if (!fish || previousState === nextState) return false;
     fish.transient.behaviorState = nextState;
+    if (previousState === BEHAVIOR_STATES.SEEK_FOOD && nextState !== BEHAVIOR_STATES.SEEK_FOOD) {
+      this.stopFeedingBoost(fish);
+    }
     this.onBehaviorStateChange?.(fish, previousState, nextState);
     return true;
   }
@@ -137,6 +155,7 @@ export default class FishAIController {
       if (fish.transient.charge?.cooldownTimer > 0) {
         fish.transient.charge.cooldownTimer = Math.max(0, fish.transient.charge.cooldownTimer - delta);
       }
+      this.updateFeedingBoost(entry, delta);
 
       if (this.hungerSystem) {
         const hungerResult = this.hungerSystem.update(fish, delta, {
@@ -772,6 +791,7 @@ export default class FishAIController {
     if (!this.feedingSystem) return;
     const result = this.feedingSystem.tryConsume(fish, foods);
     if (!result.consumed) return;
+    this.stopFeedingBoost(fish);
     this.clearFeedingTarget(fish);
     this.resolvePostFeedingState(fish);
   }
@@ -841,6 +861,50 @@ export default class FishAIController {
 
     if (evasion.timer >= evasion.duration) {
       this.endEvasion(entry);
+    }
+  }
+
+  updateFeedingBoost(entry, delta) {
+    const fish = entry.fish;
+    const feeding = fish.transient.feeding;
+    if (!feeding) return;
+
+    if (feeding.boostCooldownTimer > 0) {
+      feeding.boostCooldownTimer = Math.max(0, feeding.boostCooldownTimer - delta);
+    }
+
+    if (feeding.boostActive) {
+      feeding.boostTimer += delta;
+      const duration = fish.stats?.boostDuration;
+      if (duration === null || (isPositiveNumber(duration) && feeding.boostTimer >= duration)) {
+        feeding.boostActive = false;
+        feeding.boostTimer = 0;
+      }
+    }
+
+    if (fish.transient.behaviorState !== BEHAVIOR_STATES.SEEK_FOOD) return;
+    if (!canConsumeBaseFood(fish) || !this.canUseBoost(fish)) return;
+    if (feeding.boostCooldownTimer > 0) return;
+    if (!getVisibleFoodTarget(fish)) return;
+    this.activateFeedingBoost(fish);
+  }
+
+  activateFeedingBoost(fish) {
+    const feeding = fish?.transient?.feeding;
+    if (!feeding || !this.canUseBoost(fish)) return false;
+    feeding.boostActive = true;
+    feeding.boostTimer = 0;
+    feeding.boostCooldownTimer = fish.stats.boostCooldown;
+    return true;
+  }
+
+  stopFeedingBoost(fish, { resetCooldown = false } = {}) {
+    const feeding = fish?.transient?.feeding;
+    if (!feeding) return;
+    feeding.boostActive = false;
+    feeding.boostTimer = 0;
+    if (resetCooldown) {
+      feeding.boostCooldownTimer = 0;
     }
   }
 
@@ -1082,6 +1146,9 @@ export default class FishAIController {
     state.surrender.anchor = null;
     state.feeding.targetId = null;
     state.feeding.targetLastPosition = null;
+    state.feeding.boostActive = false;
+    state.feeding.boostTimer = 0;
+    state.feeding.boostCooldownTimer = 0;
     state.prey.targetId = null;
     state.prey.targetLastPosition = null;
     state.chase.active = false;

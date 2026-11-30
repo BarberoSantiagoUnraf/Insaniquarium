@@ -64,7 +64,7 @@ export default class MovementController {
   }
 
   updateSeekFood(entry, delta, targetPosition) {
-    this.updateApproachTarget(entry, delta, targetPosition);
+    this.updateApproachTarget(entry, delta, targetPosition, this.getSeekFoodSpeed(entry, delta));
   }
 
   updateApproachPrey(entry, delta, targetPosition) {
@@ -96,6 +96,19 @@ export default class MovementController {
     const speed = speedOverride ?? this.getCurrentSpeed(entry, delta);
     this.moveFish(entry, speed, delta);
     this.constrainToBounds(entry);
+  }
+
+  getSeekFoodSpeed(entry, delta) {
+    const base = this.getCurrentSpeed(entry, delta);
+    if (base === null) return null;
+    const fish = entry.fish;
+    if (fish.transient.feeding?.boostActive) {
+      const boostSpeed = fish.stats?.boostSpeed;
+      if (boostSpeed !== null && boostSpeed !== undefined) {
+        return Math.max(base, boostSpeed);
+      }
+    }
+    return base;
   }
 
   getChaseSpeed(entry, delta) {

@@ -49,6 +49,9 @@ export function createFishData({ id, species, x, y }) {
       feeding: {
         targetId: null,
         targetLastPosition: null,
+        boostActive: false,
+        boostTimer: 0,
+        boostCooldownTimer: 0,
       },
       prey: {
         targetId: null,
