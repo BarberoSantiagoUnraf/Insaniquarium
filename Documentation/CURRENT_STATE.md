@@ -4,7 +4,7 @@
 
 - Proyecto base con Phaser 3.90.0 y Vite 8.3.8.
 - Pantalla inicial con Jugar y Salir.
-- Pantalla de juego con fondo provisional que cubre el mundo y un surubí inicial en el centro del mundo y de la vista inicial.
+- Pantalla de juego con fondo real (`background.png`) que cubre el mundo y un surubí inicial en el centro del mundo y de la vista inicial.
 - HUD superior del 20 % de la altura con herramientas, contador y pausa.
 - Menú de pausa con Continuar, Guardar y Volver al menú; la simulación se detiene al pausar.
 - Selección persistente y exclusiva de alimento, mojarritas y surubí; volver a pulsar la misma herramienta la desactiva.
@@ -12,6 +12,7 @@
 - Generación de mojarritas y surubíes por clic.
 - Selección de peces por clic solo cuando no hay una herramienta activa; con herramienta, el clic vuelve a colocar alimento o peces como antes.
 - El escalado usa `Phaser.Scale.RESIZE` con `window.innerWidth` y `window.innerHeight`; el mundo de simulación sigue siendo `3840x2160` y la cámara captura el viewport real de la ventana.
+- Peces, alimento, monedas y fondo escalan visualmente con `getResolutionScale(width, height)` respecto de `1920x1080`; el factor se recalcula al redimensionar y no modifica los parámetros de simulación.
 - `GameScene`, `MenuScene` y `PauseScene` recalculan sus layouts al redimensionar la ventana; `CameraController.resize()` actualiza viewport, límites y objetivo de seguimiento sin mover la cámara de forma brusca.
 - El scroll se limita al mundo según el viewport actual, de modo que los bordes permiten que el pez seleccionado quede descentrado.
 - La cámara arranca centrada en el pez inicial, ubicado en el centro del mundo; el HUD queda superpuesto y fijo, por lo que los peces pueden pasar detrás de él.
@@ -19,7 +20,7 @@
 - Al seleccionar un pez, la cámara sigue al pez a velocidad constante de `600 px/s`; seleccionar otro pez redirige el objetivo, y deseleccionar, matar o devorar al pez detiene el seguimiento sin mover la cámara de forma brusca.
 - En los bordes del mapa la cámara respeta sus límites, permitiendo que el pez seleccionado quede descentrado en la pantalla.
 - Elegir una herramienta limpia la selección de pez y detiene el seguimiento; los clics con herramienta se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
-- HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, la comida cae hasta el fondo del mundo y los peces se limitan al mundo completo.
+- HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, aplica `tileScale = displayScale` y la comida cae hasta el fondo del mundo y los peces se limitan al mundo completo.
 - Inspector inferior derecho con el pez seleccionado como título (`Especie #id`), estado actual destacado e historial de las últimas cinco transiciones de `behaviorState`.
 - El inspector muestra la fase de vida alineada a la derecha en la fila del título con el formato `Larva: X/Y g`; las etiquetas se definen en `FISH_STAGE_LABELS`, los valores salen de `persistent.growthProgress` y `stats.growthThreshold`, se actualizan aunque no haya transiciones de estado y en `OLD` se lee `Viejo` sin progreso.
 - El texto `Estado actual` del inspector muestra `Hambriento` cuando `transient.isHungry` es `true`, aunque el pez esté buscando presas; si no tiene hambre, usa la etiqueta de `behaviorState`.
@@ -52,6 +53,9 @@ ull y valores provisionales identificados.
 - Boost de evasión corregido: duración fija 600 ms y cooldown fijo 3000 ms, sin aplicación de escala individual. El cooldown comienza al activarse el Boost, continúa descontándose durante la evasión con o sin Boost y se conserva al finalizar `EVADE` o al entrar en `SURRENDER`. El Boost se activa al iniciar `EVADE` solo si el cooldown terminó, puede reactivarse si la evasión continúa después del cooldown y al vencer la duración se retira el impulso adicional sin alterar el movimiento normal de evasión.
 - Boost de alimentación implementado: las especies con dieta base activan un impulso de 600 ms al detectar comida visible y consumible en `SEEK_FOOD`; reutiliza `boostSpeed` pero con temporizadores propios (`transient.feeding.boostActive`, `boostTimer`, `boostCooldownTimer`) y cooldown independiente de 3000 ms. No agrega estados ni cambia dietas; se corta al consumir o salir de `SEEK_FOOD` sin reiniciar cooldown, y `stopBehavior()` reinicia todos los temporizadores. `MovementController.getSeekFoodSpeed()` aplica el impulso al desplazamiento real.
 - Escala individual aplicada al tamaño visual de los peces. La escala de peces y alimento base se genera una sola vez con dos decimales en `0.70-1.30` y permanece constante durante la evolución.
+- Sprites reales de mojarrita y surubí cargados por fase desde `assets/`; cada pez usa el sprite de su etapa y lo actualiza al evolucionar. El dientudo conserva un placeholder procedural. Los iconos del HUD usan los sprites adultos.
+- Tamaño visual igual al tamaño natural del sprite multiplicado por la escala individual y por `getResolutionScale(width, height)` (referencia `1920x1080`), conservando la proporción de la imagen. El factor se recalcula al redimensionar, se aplica también al alimento y las monedas, y limita cada pez a las dimensiones del mundo. La escala es solo visual: no altera `persistent.scale`, velocidades, visión ni IA.
+- Espejado y orientación por rumbo: el arte base mira a la izquierda; nadar a la izquierda mantiene el sprite y orientación `-1`, nadar a la derecha usa `setFlipX(true)` y orientación `1`, y el movimiento vertical conserva la última orientación. La visión sigue `transient.orientation`.
 - Crecimiento implementado con `GrowthSystem`: `persistent.growthProgress` acumula el peso efectivo ingerido, no el peso corporal. El alimento base aporta el 100 % y las presas el 50 % de su peso efectivo; una ingesta puede provocar una sola evolución, sin conservar excedentes. Con los valores configurados, el alimento base aporta `5 * scale` y los requisitos larvales son `10/15/12 * scale` según especie.
 - Peso corporal derivado del peso base de la etapa y la escala individual (`stats.effectiveWeight`). `stats.growthThreshold` expone `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual, sin volver a sortearse al consultar estadísticas. Al evolucionar se aplica de inmediato la dieta de la nueva etapa; `OLD` es definitivo y deja de acumular progreso.
 - Al evolucionar se sortea una sola vez un multiplicador entre `1.05` y `1.30`, se multiplica el requisito anterior del pez y se persiste con `Math.ceil()`. El nuevo requisito no se recalcula desde el peso base de la nueva etapa.
@@ -103,10 +107,14 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras cámara adaptable: cámara 29/29, Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
 - Verificación de monedas por script Node: 47/47 comprobaciones; cuatro tipos, valores, colores y texturas, wallet decimal, caída y descanso de 4 segundos, clic con propagación detenida, animación recta al contador, crédito solo al llegar, pool por tipo, destrucción única en cleanup, larvas sin temporizador, delay 20-60 segundos, una moneda por vencimiento, valores por especie/etapa, reinicio al cambiar de fase y cableado en escena/texturas/documentación.
 - Regresiones ejecutadas tras monedas: monedas 47/47, cámara 29/29, Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
+- Verificación de sprites y orientación por script Node: 23/23 comprobaciones; mapeo de textura para las tres especies y las cuatro etapas, dientudo con placeholder, claves adultas conservadas, orientación `-1` sin espejado hacia la izquierda, orientación `1` con `setFlipX(true)` hacia la derecha, movimiento vertical que conserva la última orientación y `setFacingOrientation()` con el mismo mapeo.
+- `npm run build` ejecutado correctamente tras integrar los sprites; los PNG se emiten en `dist/assets` (la larva de mojarrita queda embebida por tamaño menor al umbral de Vite).
+- Verificación de escala por resolución por script Node: 12/12 comprobaciones; `1920x1080` devuelve `1`, `3840x2160` devuelve `2`, ventanas no 16:9 usan el menor factor, dimensiones inválidas caen en `1`, tamaños muy chicos se limitan a `0.1`, y el pool de monedas actualiza escala, radio y posición inferior al cambiar el factor y al reutilizar instancias.
+- `npm run build` ejecutado correctamente tras la escala por resolución.
 
 ## Pendiente
 
-- Sustituir texturas provisionales por arte definitivo.
+- Sustituir las texturas provisionales restantes (dientudo, alimento, monedas y pausa) por arte definitivo.
 - Implementar guardado real cuando exista el formato de partida.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.

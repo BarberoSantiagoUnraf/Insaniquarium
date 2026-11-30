@@ -5,8 +5,13 @@ function createId() {
   return `coin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function defaultBottomY() {
-  return WORLD.HEIGHT - COIN_RULES.RADIUS - COIN_RULES.BOTTOM_PADDING;
+function defaultBottomY(displayScale = 1) {
+  const radius = COIN_RULES.RADIUS * displayScale;
+  return WORLD.HEIGHT - radius - COIN_RULES.BOTTOM_PADDING;
+}
+
+function normalizeScale(scale) {
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
 function setInputEnabled(shape, enabled) {
@@ -20,10 +25,29 @@ function setInputEnabled(shape, enabled) {
 }
 
 export default class CoinPool {
-  constructor(scene) {
+  constructor(scene, { displayScale = 1 } = {}) {
     this.scene = scene;
     this.available = new Map();
     this.all = [];
+    this.displayScale = normalizeScale(displayScale);
+  }
+
+  setDisplayScale(scale) {
+    const nextScale = normalizeScale(scale);
+    if (nextScale === this.displayScale) {
+      return false;
+    }
+    this.displayScale = nextScale;
+    const bottomY = defaultBottomY(this.displayScale);
+    this.all.forEach((coin) => {
+      coin.radius = COIN_RULES.RADIUS * this.displayScale;
+      coin.bottomY = bottomY;
+      coin.shape?.setScale(this.displayScale);
+      if (coin.active && !coin.collecting && coin.shape?.y > bottomY) {
+        coin.shape.y = bottomY;
+      }
+    });
+    return true;
   }
 
   acquire(type, { x = 0, y = 0, onCollect } = {}) {
@@ -40,14 +64,18 @@ export default class CoinPool {
       return coin;
     }
 
-    const shape = this.scene.add.image(x, y, type.texture).setDepth(COIN_RULES.DEPTH);
+    const shape = this.scene.add
+      .image(x, y, type.texture)
+      .setDepth(COIN_RULES.DEPTH)
+      .setScale(this.displayScale);
     shape.setData('coinId', createId());
     const data = createCoinData({
       id: shape.getData('coinId'),
       type,
       shape,
-      bottomY: defaultBottomY(),
+      bottomY: defaultBottomY(this.displayScale),
     });
+    data.radius = COIN_RULES.RADIUS * this.displayScale;
     data.onCollect = typeof onCollect === 'function' ? onCollect : null;
 
     shape.on('pointerdown', (pointer, localX, localY, event) => {
@@ -62,7 +90,8 @@ export default class CoinPool {
 
   resetCoin(coin, { x, y, onCollect }) {
     coin.active = true;
-    coin.bottomY = defaultBottomY();
+    coin.radius = COIN_RULES.RADIUS * this.displayScale;
+    coin.bottomY = defaultBottomY(this.displayScale);
     coin.resting = false;
     coin.elapsed = 0;
     coin.collecting = false;
@@ -74,7 +103,7 @@ export default class CoinPool {
       .setActive(true)
       .setVisible(true)
       .setAlpha(1)
-      .setScale(1);
+      .setScale(this.displayScale);
     setInputEnabled(coin.shape, true);
   }
 

@@ -184,3 +184,21 @@ pm run build OK; checks Node para inactividad con null, activación con config v
 - `FishAIController.js`: el Boost se activa al iniciar `EVADE` solo si el cooldown terminó, inicia el cooldown en la activación, descuenta el cooldown durante toda la evasión, retira el impulso al superar la duración sin alterar la evasión normal y permite reactivarlo si el cooldown finaliza mientras la evasión continúa. `clearEvasion()` ya no reinicia el cooldown; `stopBehavior()` conserva su limpieza general.
 - Documentación: `CURRENT_STATE.md` y `ARCHITECTURE.md` registran la temporización corregida; `TASKS.md` registra el estado final de la instrucción.
 - Validación: cmd /c npm run build OK (advertencia de chunk >500 kB por Phaser). Script Node ad-hoc 12/12 comprobaciones OK (duración/cooldown sin escala, activación disponible, velocidad de Boost, retiro del impulso, evasión normal durante cooldown, no reactivación anticipada y reactivación al finalizar cooldown). Regresiones: ciclo de vida 9/9, limpieza de comida 7/7, consumo 16/16, muerte 23/23, crecimiento 18/18, requisitos 13/13, COMFORT 10/10, SURRENDER 16/16, cardumen 23/23, separación sin solapamientos ni salidas y captura/CHARGE 16/16. Sin commit ni push.
+
+## 2026-11-30 - Etapa 24: Sprites de peces, fondo y orientación visual
+- `assetUrls.js`: nuevo manifiesto de imports de Vite para `background.png` y los ocho sprites de mojarrita y surubí en sus cuatro etapas.
+- `constants.js`: claves de textura por especie/etapa, `FISH_TEXTURE_BY_STAGE` y `getFishTextureKey()`; se elimina `FISH_TEXTURE` y las constantes de tamaño por viewport. `TEXTURES.MOJARRITA` y `TEXTURES.SURUBI` quedan como claves adultas para el HUD.
+- `BootScene`: precarga las imágenes reales; deja de generar fondo, mojarrita y surubí procedurales; conserva alimento, monedas y pausa, y agrega el placeholder de dientudo.
+- `GameScene`: crea cada pez con la textura de su etapa a escala individual natural, actualiza textura/escala/espejado al evolucionar mediante `applyFishStageTexture()` y elimina el dimensionado por viewport.
+- `MovementController`: `syncFish()` deriva `transient.orientation` desde `heading.x`; el arte base mira a la izquierda, por lo que orientación `1` usa `setFlipX(true)`. El movimiento vertical conserva la última orientación y `setFacingOrientation()` replica el mapeo.
+- `fishData`: la orientación inicial pasa a `-1`.
+- Documentación: `TASKS.md` incorpora la Etapa 24; `ARCHITECTURE.md` y `CURRENT_STATE.md` actualizan carga de assets, tamaño natural, sprites por etapa y orientación/espejado.
+- Validación: `npm run build` OK con emisión de los PNG en `dist/assets` (larva de mojarrita embebida por tamaño). Script Node ad-hoc 23/23 comprobaciones OK (mapeo de texturas por especie/etapa, claves adultas, flip a izquierda/derecha, conservación vertical y `setFacingOrientation()`). Sin commit ni push.
+
+## 2026-11-30 - Etapa 24.1: Escala visual según resolución de ventana
+- `constants.js`: agrega `REFERENCE_RESOLUTION` (`1920x1080`) y `getResolutionScale(width, height)`, que devuelve `min(ancho / 1920, alto / 1080)` con mínimo `0.1` y fallback `1`.
+- `GameScene`: calcula `displayScale` al crear y en cada `layout()`; aplica `persistent.scale * displayScale` al tamaño visual de los peces, limita cada pez a las dimensiones del mundo y reaplica la escala al evolucionar. Escala también el fondo (`tileScale`), el alimento y las monedas existentes al redimensionar.
+- `CoinSystem`/`CoinPool`: reciben la escala de resolución, escalan cada moneda y recalculan radio visual y posición inferior; las instancias reutilizadas del pool conservan la escala vigente.
+- La escala es exclusivamente visual: no modifica `persistent.scale`, velocidades, visión, dietas, hambre, IA, cámara, HUD ni economía.
+- Documentación: `TASKS.md` incorpora la Etapa 24.1; `ARCHITECTURE.md` y `CURRENT_STATE.md` describen la referencia y el alcance visual.
+- Validación: `npm run build` OK. Script Node ad-hoc 12/12 comprobaciones OK (`1920x1080`, `3840x2160`, ventana no 16:9, límites y fallback, escala/radio/fondo de monedas y reutilización del pool). Sin commit ni push.

@@ -21,16 +21,33 @@ export function screenToWorld(x, y, camera) {
   };
 }
 
-function defaultBottomY() {
-  return WORLD.HEIGHT - COIN_RULES.RADIUS - COIN_RULES.BOTTOM_PADDING;
+function defaultBottomY(displayScale = 1) {
+  const radius = COIN_RULES.RADIUS * displayScale;
+  return WORLD.HEIGHT - radius - COIN_RULES.BOTTOM_PADDING;
+}
+
+function normalizeScale(scale) {
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
 export default class CoinSystem {
-  constructor(scene, { onCollected } = {}) {
+  constructor(scene, { onCollected, displayScale = 1 } = {}) {
     this.scene = scene;
-    this.pool = new CoinPool(scene);
+    this.displayScale = normalizeScale(displayScale);
+    this.pool = new CoinPool(scene, { displayScale: this.displayScale });
     this.active = [];
     this.onCollected = typeof onCollected === 'function' ? onCollected : null;
+  }
+
+  setDisplayScale(scale) {
+    const nextScale = normalizeScale(scale);
+    if (nextScale === this.displayScale) {
+      return false;
+    }
+    this.displayScale = nextScale;
+    this.pool.setDisplayScale(nextScale);
+    this.resize();
+    return true;
   }
 
   spawn(type, x, y) {
@@ -133,8 +150,9 @@ export default class CoinSystem {
     }
   }
 
-  resize(bottomY = defaultBottomY()) {
+  resize(bottomY = defaultBottomY(this.displayScale)) {
     this.active.forEach((coin) => {
+      coin.radius = COIN_RULES.RADIUS * this.displayScale;
       coin.bottomY = bottomY;
       if (!coin.collecting && coin.shape.y > bottomY) {
         coin.shape.y = bottomY;

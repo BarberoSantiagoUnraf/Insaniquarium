@@ -10,16 +10,28 @@ export const WORLD = Object.freeze({
   HEIGHT: 2160,
 });
 
+export const REFERENCE_RESOLUTION = Object.freeze({
+  WIDTH: 1920,
+  HEIGHT: 1080,
+});
+
 export const CAMERA_CONTROL = Object.freeze({
   FOLLOW_SPEED: 600,
   DRAG_THRESHOLD: 6,
 });
 
 export const TEXTURES = Object.freeze({
-  BACKGROUND: 'placeholder-background',
+  BACKGROUND: 'background',
   FOOD: 'placeholder-food',
-  MOJARRITA: 'placeholder-mojarrita',
-  SURUBI: 'placeholder-surubi',
+  MOJARRITA: 'fish-mojarrita-adult',
+  SURUBI: 'fish-surubi-adult',
+  DIENTUDO: 'placeholder-dientudo',
+  MOJARRITA_LARVA: 'fish-mojarrita-larva',
+  MOJARRITA_JUVENILE: 'fish-mojarrita-juvenile',
+  MOJARRITA_OLD: 'fish-mojarrita-old',
+  SURUBI_LARVA: 'fish-surubi-larva',
+  SURUBI_JUVENILE: 'fish-surubi-juvenile',
+  SURUBI_OLD: 'fish-surubi-old',
   PAUSE: 'placeholder-pause',
   COIN_005: 'placeholder-coin-005',
   COIN_010: 'placeholder-coin-010',
@@ -66,6 +78,43 @@ export const FISH_STAGE_LABELS = Object.freeze({
   [GROWTH_STAGES.OLD]: 'Viejo',
 });
 
+export const FISH_TEXTURE_BY_STAGE = Object.freeze({
+  [SPECIES.MOJARRITA]: Object.freeze({
+    [GROWTH_STAGES.LARV]: TEXTURES.MOJARRITA_LARVA,
+    [GROWTH_STAGES.JUVENILE]: TEXTURES.MOJARRITA_JUVENILE,
+    [GROWTH_STAGES.ADULT]: TEXTURES.MOJARRITA,
+    [GROWTH_STAGES.OLD]: TEXTURES.MOJARRITA_OLD,
+  }),
+  [SPECIES.SURUBI]: Object.freeze({
+    [GROWTH_STAGES.LARV]: TEXTURES.SURUBI_LARVA,
+    [GROWTH_STAGES.JUVENILE]: TEXTURES.SURUBI_JUVENILE,
+    [GROWTH_STAGES.ADULT]: TEXTURES.SURUBI,
+    [GROWTH_STAGES.OLD]: TEXTURES.SURUBI_OLD,
+  }),
+  [SPECIES.DIENTUDO]: Object.freeze({
+    [GROWTH_STAGES.LARV]: TEXTURES.DIENTUDO,
+    [GROWTH_STAGES.JUVENILE]: TEXTURES.DIENTUDO,
+    [GROWTH_STAGES.ADULT]: TEXTURES.DIENTUDO,
+    [GROWTH_STAGES.OLD]: TEXTURES.DIENTUDO,
+  }),
+});
+
+export function getFishTextureKey(species, growthStage) {
+  return FISH_TEXTURE_BY_STAGE[species]?.[growthStage] ?? null;
+}
+
+export function getResolutionScale(width, height) {
+  const validWidth = Number.isFinite(width) && width > 0;
+  const validHeight = Number.isFinite(height) && height > 0;
+  if (!validWidth || !validHeight) {
+    return 1;
+  }
+  return Math.max(
+    0.1,
+    Math.min(width / REFERENCE_RESOLUTION.WIDTH, height / REFERENCE_RESOLUTION.HEIGHT),
+  );
+}
+
 export const LIFE_STATES = Object.freeze({
   ALIVE: 'alive',
   DYING: 'dying',
@@ -78,26 +127,12 @@ export const FISH_REMOVAL_REASONS = Object.freeze({
 export const FISH_RULES = Object.freeze({
   SCALE: Object.freeze({ MIN: 0.7, MAX: 1.3 }),
   INSTINCT: Object.freeze({ MIN: 2, MAX: 8 }),
-  DISPLAY_WIDTH: Object.freeze({
-    [SPECIES.MOJARRITA]: 84,
-    [SPECIES.SURUBI]: 126,
-  }),
-  DISPLAY_HEIGHT_RATIO: 0.5,
-  MAX_DISPLAY_WIDTH_RATIO: 0.2,
-  INITIAL_DISPLAY_WIDTH_RATIO: 0.14,
-  INITIAL_DISPLAY_WIDTH_MIN: 90,
-  INITIAL_DISPLAY_WIDTH_MAX: 180,
   DEPTH: 10,
 });
 
 export const FISH_BY_TOOL = Object.freeze({
   [TOOL_KEYS.MOJARRITA]: SPECIES.MOJARRITA,
   [TOOL_KEYS.SURUBI]: SPECIES.SURUBI,
-});
-
-export const FISH_TEXTURE = Object.freeze({
-  [SPECIES.MOJARRITA]: TEXTURES.MOJARRITA,
-  [SPECIES.SURUBI]: TEXTURES.SURUBI,
 });
 
 export const ECONOMY = Object.freeze({

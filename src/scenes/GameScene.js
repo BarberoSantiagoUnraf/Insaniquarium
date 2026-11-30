@@ -16,12 +16,10 @@ import CoinDropSystem from '../systems/CoinDropSystem.js';
 import { createFoodData } from '../entities/foodData.js';
 import { createAiDependencies } from '../ai/systemRoles.js';
 import {
-  COIN_RULES,
   ECONOMY,
   FISH_BY_TOOL,
   FISH_REMOVAL_REASONS,
   FISH_RULES,
-  FISH_TEXTURE,
   FOOD_RULES,
   HUD_HEIGHT_RATIO,
   LIFE_STATES,
@@ -30,6 +28,8 @@ import {
   TEXTURES,
   TOOL_KEYS,
   WORLD,
+  getFishTextureKey,
+  getResolutionScale,
 } from '../config/constants.js';
 
 export default class GameScene extends Phaser.Scene {
@@ -39,6 +39,7 @@ export default class GameScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor('#0e6f9e');
+    this.displayScale = getResolutionScale(this.scale.width, this.scale.height);
     this.cameraController = new CameraController(this.cameras.main, {
       viewportWidth: this.scale.width,
       viewportHeight: this.scale.height,
@@ -47,6 +48,7 @@ export default class GameScene extends Phaser.Scene {
     this.background = this.add
       .tileSprite(0, 0, WORLD.WIDTH, WORLD.HEIGHT, TEXTURES.BACKGROUND)
       .setOrigin(0, 0)
+      .setTileScale(this.displayScale)
       .setDepth(0);
     this.entities = new EntityManager();
     this.movementController = new MovementController();
@@ -55,12 +57,16 @@ export default class GameScene extends Phaser.Scene {
     this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
     this.coinSystem = new CoinSystem(this, {
       onCollected: (value) => this.wallet.deposit(value),
+      displayScale: this.displayScale,
     });
     this.coinDropSystem = new CoinDropSystem({
       spawnCoin: (type, x, y) => this.coinSystem.spawn(type, x, y),
     });
     this.growthSystem = new GrowthSystem({
-      onGrowthStageChange: (fish) => this.coinDropSystem.resetFishTimer(fish),
+      onGrowthStageChange: (fish) => {
+        this.applyFishStageTexture(fish);
+        this.coinDropSystem.resetFishTimer(fish);
+      },
     });
     this.consumptionSystem = new ConsumptionSystem({
       entityManager: this.entities,
@@ -127,23 +133,17 @@ export default class GameScene extends Phaser.Scene {
   layout(width = this.scale.width, height = this.scale.height) {
     const viewWidth = Math.max(1, Math.round(width));
     const viewHeight = Math.max(1, Math.round(height));
+    this.displayScale = getResolutionScale(viewWidth, viewHeight);
     this.cameraController?.resize(viewWidth, viewHeight);
 
     const hudHeight = Math.round(viewHeight * HUD_HEIGHT_RATIO);
     const arenaHeight = Math.max(1, viewHeight - hudHeight);
     const arenaBounds = this.getArenaBounds();
-    const initialBaseWidth = Phaser.Math.Clamp(
-      viewWidth * FISH_RULES.INITIAL_DISPLAY_WIDTH_RATIO,
-      FISH_RULES.INITIAL_DISPLAY_WIDTH_MIN,
-      FISH_RULES.INITIAL_DISPLAY_WIDTH_MAX,
-    );
 
     this.background
       .setPosition(0, 0)
-      .setSize(Math.max(WORLD.WIDTH, viewWidth), Math.max(WORLD.HEIGHT, viewHeight));
-    if (this.initialFish && this.fish && this.initialFish.persistent.lifeState === LIFE_STATES.ALIVE) {
-      this.applyFishDisplaySize(this.initialFish, initialBaseWidth);
-    }
+      .setSize(Math.max(WORLD.WIDTH, viewWidth), Math.max(WORLD.HEIGHT, viewHeight))
+      .setTileScale(this.displayScale);
     this.arenaZone.setPosition(0, hudHeight).setSize(viewWidth, arenaHeight).setScrollFactor(0);
 
     this.entities.fishes.forEach((fish) => {
@@ -151,18 +151,21 @@ export default class GameScene extends Phaser.Scene {
       if (!shape) {
         return;
       }
+      this.applyFishDisplayScale(fish);
       fish.transient.position.x = shape.x;
       fish.transient.position.y = shape.y;
       this.movementController.syncFishToArena(fish, arenaBounds);
     });
 
     this.foods.forEach((food) => {
+      food.shape?.setScale(this.displayScale);
+      food.radius = FOOD_RULES.RADIUS * this.displayScale;
       food.bottomY = WORLD.HEIGHT - food.radius - FOOD_RULES.BOTTOM_PADDING;
       if (food.shape.y > food.bottomY) {
         food.shape.y = food.bottomY;
       }
     });
-    this.coinSystem?.resize(WORLD.HEIGHT - COIN_RULES.RADIUS - COIN_RULES.BOTTOM_PADDING);
+    this.coinSystem?.setDisplayScale(this.displayScale);
 
     this.hud.layout(viewWidth, viewHeight);
     this.fishInspector?.layout(viewWidth, viewHeight, hudHeight);
@@ -313,16 +316,18 @@ export default class GameScene extends Phaser.Scene {
   }
 
   spawnFood(x, y) {
+    const radius = FOOD_RULES.RADIUS * this.displayScale;
     const shape = this.add
       .circle(x, y, FOOD_RULES.RADIUS, 0xb85c32, 1)
       .setStrokeStyle(2, 0xe0a055)
+      .setScale(this.displayScale)
       .setDepth(20);
 
     this.foods.push(createFoodData({
       id: `food-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       shape,
-      radius: FOOD_RULES.RADIUS,
-      bottomY: WORLD.HEIGHT - FOOD_RULES.RADIUS - FOOD_RULES.BOTTOM_PADDING,
+      radius,
+      bottomY: WORLD.HEIGHT - radius - FOOD_RULES.BOTTOM_PADDING,
     }));
   }
 
@@ -353,20 +358,48 @@ export default class GameScene extends Phaser.Scene {
 
   createFishSprite(species, fish) {
     const { x, y } = fish.transient.position;
-    const shape = this.add.image(x, y, FISH_TEXTURE[species]).setDepth(FISH_RULES.DEPTH);
+    const texture = getFishTextureKey(species, fish.persistent.growthStage) ?? TEXTURES.DIENTUDO;
+    const shape = this.add.image(x, y, texture).setDepth(FISH_RULES.DEPTH);
     shape.setData('fishId', fish.persistent.id);
     shape.on('pointerdown', (pointer, localX, localY, event) => {
       event?.stopPropagation?.();
       this.selectFish(fish.persistent.id);
     });
     fish.references.shape = shape;
+    this.applyFishDisplayScale(fish);
+    shape.setFlipX(fish.transient.orientation > 0);
     this.setFishSelectionInteractive(fish);
     return shape;
   }
 
-  applyFishDisplaySize(fish, baseWidth) {
-    const width = baseWidth * fish.persistent.scale;
-    fish.references.shape.setDisplaySize(width, width * FISH_RULES.DISPLAY_HEIGHT_RATIO);
+  getFishDisplayScale(fish) {
+    const baseScale = (fish?.persistent?.scale ?? 1) * (this.displayScale ?? 1);
+    const shape = fish?.references?.shape;
+    if (!shape) {
+      return baseScale;
+    }
+
+    const sourceWidth = Number.isFinite(shape.width) ? shape.width : 0;
+    const sourceHeight = Number.isFinite(shape.height) ? shape.height : 0;
+    const maxScaleX = sourceWidth > 0 ? WORLD.WIDTH / sourceWidth : Infinity;
+    const maxScaleY = sourceHeight > 0 ? WORLD.HEIGHT / sourceHeight : Infinity;
+    return Math.min(baseScale, maxScaleX, maxScaleY);
+  }
+
+  applyFishDisplayScale(fish) {
+    const shape = fish?.references?.shape;
+    if (!shape) return;
+    shape.setScale(this.getFishDisplayScale(fish));
+  }
+
+  applyFishStageTexture(fish) {
+    const shape = fish?.references?.shape;
+    if (!shape) return;
+    const texture = getFishTextureKey(fish.persistent.species, fish.persistent.growthStage)
+      ?? TEXTURES.DIENTUDO;
+    shape.setTexture(texture);
+    this.applyFishDisplayScale(fish);
+    shape.setFlipX(fish.transient.orientation > 0);
   }
 
   spawnFish(x, y, tool) {
@@ -381,11 +414,6 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.createFishSprite(species, fish);
-    const baseWidth = Math.min(
-      FISH_RULES.DISPLAY_WIDTH[species],
-      this.scale.width * FISH_RULES.MAX_DISPLAY_WIDTH_RATIO,
-    );
-    this.applyFishDisplaySize(fish, baseWidth);
     this.movementController.registerFish(fish, this.getArenaBounds());
     return fish;
   }

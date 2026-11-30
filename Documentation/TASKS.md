@@ -3359,3 +3359,146 @@ Informar archivos creados y modificados, responsabilidad de cada archivo, decisi
 
 No realizar commit.
 
+# Etapa 24 — Integración de sprites de peces, fondo y orientación visual
+
+Integrar los sprites definitivos de los peces y el fondo del escenario, reemplazando las texturas provisionales generadas en `BootScene`.
+
+## 1. Assets
+
+1.1. Los sprites se encuentran en `assets/` con el formato `S_especie_fase.png`:
+- `S_Mojarrita_Larva.png`, `S_Mojarrita_Joven.png`, `S_Mojarrita_Adulto.png`, `S_Mojarrita_Viejo.png`.
+- `S_Surubi_Larva.png`, `S_Surubi_Joven.png`, `S_Surubi_Adulto.png`, `S_Surubi_Viejo.png`.
+- `background.png` corresponde al fondo del escenario.
+
+1.2. Mapear las fases del arte a `GROWTH_STAGES`: `Larva -> larva`, `Joven -> juvenile`, `Adulto -> adult`, `Viejo -> old`.
+
+1.3. El dientudo no tiene sprites en esta etapa: conserva una textura placeholder provisional generada en `BootScene`.
+
+## 2. Carga
+
+2.1. Precargar las imágenes en `BootScene.preload()` mediante imports de Vite, sin mover los archivos ni agregar dependencias.
+
+2.2. Registrar las claves de textura en `constants.js` y un mapa `especie + etapa -> textura`.
+
+2.3. `BootScene.create()` deja de generar el fondo y los peces procedurales; conserva alimento, monedas, pausa y placeholder de dientudo.
+
+## 3. Uso de sprites por etapa
+
+3.1. Cada pez usa el sprite correspondiente a su especie y etapa actual.
+
+3.2. Al evolucionar, actualizar la textura del sprite mediante el hook `onGrowthStageChange` de `GrowthSystem`, conservando escala individual, selección y referencias.
+
+3.3. Los iconos de las herramientas del HUD usan el sprite adulto de cada especie.
+
+## 4. Tamaño
+
+4.1. Cada pez se muestra con el tamaño natural de su imagen multiplicado por su escala individual (`0.70-1.30`).
+
+4.2. La proporción de cada imagen se conserva; no se fuerza un ancho y alto fijos.
+
+4.3. Al cambiar de etapa, el tamaño se actualiza automáticamente por el cambio de textura, manteniendo la escala individual.
+
+## 5. Fondo
+
+5.1. `background.png` reemplaza el fondo procedural del mundo.
+
+5.2. El fondo sigue cubriendo el mundo de simulación y se mantiene por detrás de las entidades.
+
+## 6. Espejado y orientación
+
+6.1. El arte base de todos los sprites mira hacia la izquierda.
+
+6.2. Cuando el pez nada hacia la izquierda:
+- El sprite no se espeja.
+- `transient.orientation = -1`.
+- La visión apunta hacia la izquierda.
+
+6.3. Cuando el pez nada hacia la derecha:
+- El sprite se espeja horizontalmente con `setFlipX(true)`.
+- `transient.orientation = 1`.
+- La visión apunta hacia la derecha.
+
+6.4. Cuando el movimiento horizontal es nulo (desplazamiento vertical), se conserva la última orientación y el último espejado.
+
+6.5. `MovementController.syncFish()` deriva la orientación desde `entry.heading.x`; `setFacingOrientation()` mantiene el mismo mapeo.
+
+6.6. `VisionSystem.getHeadAngle()` sigue usando `transient.orientation` para determinar el lado del cono de visión.
+
+## 7. Restricciones
+
+- No modificar la IA, prioridades, dietas, hambre, supervivencia ni economía.
+- No modificar el formato de guardado.
+- No agregar dependencias.
+- No cambiar el layout del HUD ni el HUD de dinero.
+- Mantener la arquitectura y las convenciones actuales.
+
+## 8. Verificación
+
+8.1. Ejecutar `npm run build` y confirmar la emisión de los PNG.
+
+8.2. Verificar que mojarrita y surubí usan el sprite correcto en cada fase y que el sprite cambia al evolucionar.
+
+8.3. Verificar el tamaño natural multiplicado por la escala individual y la conservación de proporciones.
+
+8.4. Verificar que nadar a la izquierda no espeja y nadar a la derecha espeja el sprite.
+
+8.5. Verificar que el movimiento vertical conserva la última orientación.
+
+8.6. Verificar que la visión apunta al lado correspondiente según la orientación.
+
+8.7. Comprobar fondo, HUD, selección, cámara, visión, evasión, caza y alimentación sin regresiones.
+
+## 9. Informe final
+
+Informar archivos creados y modificados, responsabilidad de cada archivo, decisiones técnicas, pruebas realizadas, problemas encontrados y decisiones que requieran confirmación.
+
+No realizar commit.
+
+# Etapa 24.1 — Escala visual según resolución de ventana
+
+Ajustar el tamaño visual del fondo, peces, alimento y monedas a la resolución actual del navegador, tomando como referencia el arte nativo de 1920x1080.
+
+## 1. Referencia de escala
+
+1.1. Centralizar `REFERENCE_RESOLUTION = 1920x1080` y `getResolutionScale(width, height)`.
+1.2. Calcular el factor con `min(ancho / 1920, alto / 1080)`, con guardas para valores inválidos o menores a 1.
+1.3. Recalcular el factor en cada `layout()` para responder a redimensionados de ventana.
+
+## 2. Peces
+
+2.1. Aplicar `persistent.scale * displayScale` al tamaño visual de cada pez.
+2.2. Reaplicar la escala al crear, al evolucionar y al redimensionar la ventana.
+2.3. Limitar la escala visual para que ningún pez supere las dimensiones del mundo.
+2.4. Mantener `persistent.scale` y los parámetros de la simulación sin cambios.
+
+## 3. Fondo
+
+3.1. Aplicar `tileScale = displayScale` al `TileSprite` del fondo al crear la escena.
+3.2. Reaplicar `tileScale` en cada `layout()` para acompañar el redimensionado.
+
+## 4. Alimento y monedas
+
+4.1. Escalar el círculo del alimento y recalcular radio y posición inferior.
+4.2. Escalar las monedas, su radio visual y su posición inferior, incluyendo las reutilizadas del pool.
+4.3. Actualizar los elementos existentes al redimensionar sin alterar valores económicos ni recolección.
+
+## 5. Restricciones
+
+- No modificar HUD, inspector, cámara ni economía.
+- No modificar velocidades, visión, dietas, hambre ni reglas de IA.
+- No agregar dependencias.
+- Mantener la compatibilidad con Phaser y las convenciones del proyecto.
+
+## 6. Verificación
+
+6.1. Script Node para `getResolutionScale` y escala de monedas del pool.
+6.2. Ejecutar `npm run build`.
+6.3. Comprobar visualmente fondo, peces, alimento, monedas, hitboxes y límites al redimensionar.
+
+## 7. Informe final
+
+Informar archivos creados y modificados, responsabilidad de cada archivo, decisiones técnicas, pruebas realizadas, problemas encontrados y decisiones que requieran confirmación.
+
+No realizar commit.
+
+si el world es de 384x2160 y la imagen background es de 3840x2160 porque ahora la imagen se repite y al hacer cada vez mas pequeño la venta se repite mas veces, el word y el background deben tener el mismo tamaño, si la camara base es de 1920x1080 significa que dentro del world cabrian 4 camara, esa es la relacion de tamaños y aspectos que debe de mantener el juego, al agrandar o achicar la venta siemrpe debe de verse 1/4 del world, quiero que revices porque hay una forma simple de hacer esto, sin necesidad de corroborar tamaños y ajustar los manualmente

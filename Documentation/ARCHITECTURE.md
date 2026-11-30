@@ -8,7 +8,7 @@
 
 ## Estructura
 
-- `src/scenes/BootScene.js`: genera texturas provisionales y arranca `MenuScene`.
+- `src/scenes/BootScene.js`: precarga los sprites reales y el fondo, genera las texturas provisionales restantes y arranca `MenuScene`.
 - `src/scenes/MenuScene.js`: pantalla inicial con botones Jugar y Salir.
 - `src/scenes/GameScene.js`: escenario, herramientas, entidades y ciclo de alimento.
 - `src/scenes/PauseScene.js`: menú de pausa superpuesto.
@@ -25,7 +25,8 @@
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
 - `src/services/saveService.js`: punto de extensión para guardado.
 - `src/config/gameConfig.js`: resolución de la ventana y modo de escalado de Phaser.
-- `src/config/constants.js`: constantes de escenas, texturas, herramientas, economía, mundo, cámara y reglas de peces.
+- `src/config/assetUrls.js`: manifiesto de imports de Vite con las imágenes reales (fondo y sprites por especie/etapa).
+- `src/config/constants.js`: constantes de escenas, texturas por especie/etapa, resolución de referencia, herramientas, economía, mundo, cámara y reglas de peces.
 - `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base, rango de multiplicador del requisito de crecimiento y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
@@ -42,7 +43,7 @@
 - Las versiones están fijadas en `package.json` para evitar cambios de API entre instalaciones.
 - El HUD es un componente independiente dentro de `GameScene`.
 - La pausa usa una escena paralela: `GameScene` se detiene y `PauseScene` mantiene la interfaz activa.
-- Los assets son texturas generadas en `BootScene`, reemplazables sin tocar las escenas.
+- Los sprites de fondo, mojarrita y surubí son imágenes reales importadas con Vite desde `assets/`; el dientudo, el alimento, las monedas y la pausa siguen siendo texturas provisionales generadas en `BootScene`, reemplazables sin tocar las escenas.
 - `UiButton.resize()` devuelve `this` para permitir encadenar `.setPosition()`.
 - El `hitArea` de `UiButton` usa `(0, 0, width, height)` porque Phaser ya suma el `displayOrigin` del Container.
 - La selección de herramientas es exclusiva y se alterna al volver a pulsar el mismo botón.
@@ -72,7 +73,7 @@
 - El drag de cámara requiere ausencia de herramienta y de pez seleccionado, usa un umbral de `6 px` para distinguir clic de arrastre y finaliza al soltar o salir del canvas.
 - HUD e inspector usan `scrollFactor(0)`; la zona interactiva del agua también es fija al viewport y los clics de herramientas se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
 - Elegir una herramienta limpia la selección de pez; seleccionar un pez detiene la propagación del clic para no iniciar un arrastre.
-- El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera; los límites de peces son el mundo completo y la comida cae hasta el fondo del mundo.
+- El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera y aplica `tileScale = displayScale` para seguir la misma escala visual que peces, alimento y monedas; los límites de peces son el mundo completo y la comida cae hasta el fondo del mundo.
 - Los peces se registran en `EntityManager`; el surubí inicial y los comprados comparten la misma estructura de datos.
 - Los datos del pez se dividen en `persistent`, `transient` y `references`; las referencias a entidades no se consideran persistibles.
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.
@@ -85,7 +86,10 @@
 - Toda transición de `behaviorState` pasa por `FishAIController.setBehaviorState()`; el hook `onBehaviorStateChange` se emite solo cuando el estado cambia y el inspector usa las etiquetas de `behaviorStates.js`.
 - `FishAIController.update()` omite entradas cuyo pez no tenga `references.shape`, de modo que un pez eliminado durante el mismo frame no continúa hacia `MovementController.updateEvade()` ni otros comportamientos.
 - El inspector conserva un historial acotado a `FISH_INSPECTOR.MAX_HISTORY_LINES` y se oculta al morir, eliminar o deseleccionar el pez; no registra hambre ni subestados.
-- La escala individual se genera con dos decimales en `0.70-1.30`, se crea una sola vez por entidad y no se regenera al evolucionar; también se aplica al `displaySize`, sin tocar HUD ni economía.
+- La escala individual se genera con dos decimales en `0.70-1.30`, se crea una sola vez por entidad y no se regenera al evolucionar ni depende de la ventana; se usa para parámetros de simulación y peso. El tamaño visual aplica `persistent.scale * getResolutionScale(width, height)` sobre el sprite de tamaño natural, sin tocar HUD ni economía.
+- `getResolutionScale(width, height)` toma `1920x1080` como referencia y devuelve `min(width / 1920, height / 1080)`, con mínimo `0.1` y fallback `1` para dimensiones inválidas. `GameScene` lo recalcula en cada `layout()`, lo reaplica a peces, alimento, monedas y al `tileScale` del fondo, y limita cada pez a las dimensiones del mundo.
+- La escala por resolución es visual: no modifica `persistent.scale`, velocidades, rangos de visión ni parámetros de IA; las distancias internas siguen expresadas en píxeles del mundo.
+- Cada pez usa `getFishTextureKey(species, growthStage)` para elegir el sprite de su etapa; al evolucionar, `onGrowthStageChange` actualiza la textura con `applyFishStageTexture()` y reaplica escala y espejado. `TEXTURES.MOJARRITA` y `TEXTURES.SURUBI` apuntan a los sprites adultos y se reutilizan como iconos del HUD.
 - `GrowthSystem` acumula peso efectivo ingerido en `persistent.growthProgress`; el peso corporal se deriva de `baseWeightByStage[growthStage] * scale` y se expone como `stats.effectiveWeight`, mientras que `stats.growthThreshold` expone el requisito persistente `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual.
 - El registro de crecimiento ocurre después del consumo confirmado: `FeedingSystem` usa el peso efectivo del alimento base y `FishAIController` toma el peso de la presa real antes de eliminarla mediante `EntityManager`. Los aportes son 100 % y 50 % respectivamente.
 - Una ingesta puede provocar una sola evolución: se cambia la etapa, se reinicia el progreso a cero y se descarta el excedente. Al evolucionar se sortea una sola vez un multiplicador entre `1.05` y `1.30`, se multiplica el requisito anterior del pez y se guarda con `Math.ceil()`. `OLD` no acumula progreso ni genera nuevos requisitos. Las dietas se derivan de la etapa actual, por lo que se aplican de inmediato al evolucionar.
@@ -95,7 +99,7 @@
 - `VisionSystem` no cambia estado/movimiento: solo registra contactos visibles, última posición conocida y `recoveryTimer` independiente por contacto.
 - `VisionSystem.forgetFood(foodId, fishes)` elimina contactos de comida por tipo e identificador en todos los peces con visión; `GameScene.removeFood()` lo invoca antes de retirar el alimento de `foods` y destruir su forma, sin alterar selección ni consumo.
 - La visión usa un cono de 270° orientado a la cabeza (`transient.orientation`: derecha/izquierda). La representación actual solo soporta orientación horizontal; no se infiere rotación vertical. Alcance `visionRange * scale`.
-- Heading y orientación visual están desacoplados: el movimiento actualiza posición/rumbo; la orientación solo cambia por operaciones explícitas de facing (`setFacingOrientation`/actualización desde heading objetivo), no por el desplazamiento. Retroceder conserva orientación.
+- Heading y orientación visual están acoplados: `MovementController.syncFish()` deriva `transient.orientation` y el espejado desde `heading.x`. El arte base mira a la izquierda, por lo que orientación `-1` no se espeja y orientación `1` usa `setFlipX(true)`. `setFacingOrientation()` aplica el mismo mapeo de forma explícita. Si el desplazamiento horizontal es nulo se conserva la última orientación; retroceder conserva orientación.
 - La clasificación usa una única fuente de dietas en `fishConfig.js` (`FISH_DIETS`, `canConsumeFish`, `canConsumeBaseFood`): presa/amenaza por dieta y etapa, compañero por misma especie. El alimento base se detecta visualmente; `consumable` depende de la dieta/etapa. No usa peso/escala para depredación.
 - El movimiento usa valores provisionales por especie para velocidad e intervalo de rumbo, centralizados en `fishConfig.js`.
 - La relación de configuración recomendada entre umbrales de caza es `CHARGE < CHASE <= visionRange`, donde `CHARGE` se deriva de `visionRange / 3`. Es una pauta de balance documentada, no una validación obligatoria en código.

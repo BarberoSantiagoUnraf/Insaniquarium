@@ -391,7 +391,21 @@ export default class MovementController {
     const shape = fish.references.shape;
     fish.transient.position.x = shape.x;
     fish.transient.position.y = shape.y;
-    shape.setFlipX(fish.transient.orientation < 0);
+    this.syncFacingFromHeading(entry);
+  }
+
+  syncFacingFromHeading(entry) {
+    const horizontal = entry.heading?.x ?? 0;
+    if (horizontal < 0) {
+      entry.fish.transient.orientation = -1;
+    } else if (horizontal > 0) {
+      entry.fish.transient.orientation = 1;
+    }
+
+    const shape = entry.fish.references.shape;
+    if (shape) {
+      shape.setFlipX(entry.fish.transient.orientation > 0);
+    }
   }
 
   setFacingOrientation(entry, orientation) {
@@ -401,7 +415,7 @@ export default class MovementController {
     entry.fish.transient.orientation = orientation;
     const shape = entry.fish.references.shape;
     if (shape) {
-      shape.setFlipX(orientation < 0);
+      shape.setFlipX(orientation > 0);
     }
   }
 

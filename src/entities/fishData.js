@@ -35,7 +35,7 @@ export function createFishData({ id, species, x, y }) {
       isHungry: false,
       isSeekingFood: false,
       position: { x, y },
-      orientation: 1,
+      orientation: -1,
       behaviorState: BEHAVIOR_STATES.ROAM,
       vision: {
         contacts: new Map(),
