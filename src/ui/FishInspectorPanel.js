@@ -16,11 +16,16 @@ export default class FishInspectorPanel {
     this.titleAvailableWidth = 200;
     this.titleGap = 6;
 
-    this.container = scene.add.container(0, 0).setDepth(FISH_INSPECTOR.DEPTH).setVisible(false);
+    this.container = scene.add
+      .container(0, 0)
+      .setDepth(FISH_INSPECTOR.DEPTH)
+      .setVisible(false)
+      .setScrollFactor(0);
     this.background = scene.add
       .rectangle(0, 0, 1, 1, 0x102a3c, 0.94)
       .setOrigin(0, 0)
-      .setStrokeStyle(2, 0xffd166, 0.7);
+      .setStrokeStyle(2, 0xffd166, 0.7)
+      .setScrollFactor(0);
     this.background.setInteractive({
       hitArea: new Phaser.Geom.Rectangle(0, 0, 1, 1),
       hitAreaCallback: Phaser.Geom.Rectangle.Contains,
@@ -32,10 +37,19 @@ export default class FishInspectorPanel {
       color: '#f5f5f5',
     };
 
-    this.titleText = scene.add.text(0, 0, '', { ...textStyle, color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0);
-    this.growthText = scene.add.text(0, 0, '', { ...textStyle, color: '#b8e0f0' }).setOrigin(1, 0);
-    this.currentText = scene.add.text(0, 0, '', textStyle).setOrigin(0, 0);
-    this.historyText = scene.add.text(0, 0, '', { ...textStyle, color: '#cfe8f3' }).setOrigin(0, 0);
+    this.titleText = scene.add
+      .text(0, 0, '', { ...textStyle, color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
+    this.growthText = scene.add
+      .text(0, 0, '', { ...textStyle, color: '#b8e0f0' })
+      .setOrigin(1, 0)
+      .setScrollFactor(0);
+    this.currentText = scene.add.text(0, 0, '', textStyle).setOrigin(0, 0).setScrollFactor(0);
+    this.historyText = scene.add
+      .text(0, 0, '', { ...textStyle, color: '#cfe8f3' })
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
 
     this.container.add([this.background, this.titleText, this.growthText, this.currentText, this.historyText]);
     this.container.setName('fish-inspector');

@@ -44,7 +44,8 @@ export default class MenuScene extends Phaser.Scene {
       align: 'center',
     }).setOrigin(0.5).setVisible(false);
 
-    this.scale.on('resize', this.layout, this);
+    this.handleResize = (gameSize) => this.layout(gameSize.width, gameSize.height);
+    this.scale.on('resize', this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     this.layout(this.scale.width, this.scale.height);
   }
@@ -82,6 +83,6 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   cleanup() {
-    this.scale.off('resize', this.layout, this);
+    this.scale.off('resize', this.handleResize, this);
   }
 }

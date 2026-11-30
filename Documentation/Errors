@@ -3,3 +3,5 @@ Uncaught TypeError: Cannot read properties of null (reading 'x')
     at MovementController.updateEvade (MovementController.js:287:32)
     at FishAIController.update (FishAIController.js:159:33)
     at GameScene.update (GameScene.js:152:27)
+
+Uncaught SyntaxError: The requested module '/src/config/constants.js?t=1795995477822' does not provide an export named 'CAMERA' (at CameraController.js:1:10)

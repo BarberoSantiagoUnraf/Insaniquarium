@@ -6,6 +6,7 @@ import FishInspectorPanel from '../ui/FishInspectorPanel.js';
 import Wallet from '../systems/Wallet.js';
 import EntityManager from '../entities/EntityManager.js';
 import MovementController from '../systems/MovementController.js';
+import CameraController from '../systems/CameraController.js';
 import HungerSystem from '../systems/HungerSystem.js';
 import FeedingSystem from '../systems/FeedingSystem.js';
 import GrowthSystem from '../systems/GrowthSystem.js';
@@ -25,6 +26,7 @@ import {
   SPECIES,
   TEXTURES,
   TOOL_KEYS,
+  WORLD,
 } from '../config/constants.js';
 
 export default class GameScene extends Phaser.Scene {
@@ -34,8 +36,15 @@ export default class GameScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor('#0e6f9e');
+    this.cameraController = new CameraController(this.cameras.main, {
+      viewportWidth: this.scale.width,
+      viewportHeight: this.scale.height,
+    });
 
-    this.background = this.add.image(0, 0, TEXTURES.BACKGROUND).setOrigin(0, 0).setDepth(0);
+    this.background = this.add
+      .tileSprite(0, 0, WORLD.WIDTH, WORLD.HEIGHT, TEXTURES.BACKGROUND)
+      .setOrigin(0, 0)
+      .setDepth(0);
     this.entities = new EntityManager();
     this.movementController = new MovementController();
     this.visionSystem = new VisionSystem();
@@ -87,30 +96,44 @@ export default class GameScene extends Phaser.Scene {
     this.unsubscribeWallet = this.wallet.subscribe((balance) => this.hud.setBalance(balance));
     this.fishInspector = new FishInspectorPanel(this);
 
-    this.arenaZone = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setInteractive();
-    this.arenaZone.on('pointerdown', (pointer) => this.handleArenaClick(pointer));
+    this.arenaZone = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setInteractive().setScrollFactor(0);
+    this.arenaZone.on('pointerdown', (pointer) => this.handleArenaPointerDown(pointer));
 
-    this.scale.on('resize', this.layout, this);
+    this.handleCameraPointerMove = (pointer) => this.cameraController.updateDrag(pointer);
+    this.handleCameraPointerUp = (pointer) => this.cameraController.endDrag(pointer);
+    this.input.on('pointermove', this.handleCameraPointerMove);
+    this.input.on('pointerup', this.handleCameraPointerUp);
+    this.input.on('pointerupoutside', this.handleCameraPointerUp);
+    this.input.on('gameout', this.handleCameraPointerUp);
+
+    this.handleResize = (gameSize) => this.layout(gameSize.width, gameSize.height);
+    this.scale.on('resize', this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     this.layout(this.scale.width, this.scale.height);
+    this.cameraController.snapToFish(this.initialFish);
   }
 
-  layout(width, height) {
-    const hudHeight = Math.round(height * HUD_HEIGHT_RATIO);
-    const arenaHeight = Math.max(1, height - hudHeight);
-    const arenaBounds = this.getArenaBounds(width, height);
+  layout(width = this.scale.width, height = this.scale.height) {
+    const viewWidth = Math.max(1, Math.round(width));
+    const viewHeight = Math.max(1, Math.round(height));
+    this.cameraController?.resize(viewWidth, viewHeight);
+
+    const hudHeight = Math.round(viewHeight * HUD_HEIGHT_RATIO);
+    const arenaHeight = Math.max(1, viewHeight - hudHeight);
+    const arenaBounds = this.getArenaBounds();
     const initialBaseWidth = Phaser.Math.Clamp(
-      width * FISH_RULES.INITIAL_DISPLAY_WIDTH_RATIO,
+      viewWidth * FISH_RULES.INITIAL_DISPLAY_WIDTH_RATIO,
       FISH_RULES.INITIAL_DISPLAY_WIDTH_MIN,
       FISH_RULES.INITIAL_DISPLAY_WIDTH_MAX,
     );
 
-    this.background.setPosition(0, hudHeight).setDisplaySize(width, arenaHeight);
+    this.background
+      .setPosition(0, 0)
+      .setSize(Math.max(WORLD.WIDTH, viewWidth), Math.max(WORLD.HEIGHT, viewHeight));
     if (this.initialFish && this.fish && this.initialFish.persistent.lifeState === LIFE_STATES.ALIVE) {
-      this.fish.setPosition(width / 2, hudHeight + arenaHeight / 2);
       this.applyFishDisplaySize(this.initialFish, initialBaseWidth);
     }
-    this.arenaZone.setPosition(0, hudHeight).setSize(width, arenaHeight);
+    this.arenaZone.setPosition(0, hudHeight).setSize(viewWidth, arenaHeight).setScrollFactor(0);
 
     this.entities.fishes.forEach((fish) => {
       const shape = fish.references.shape;
@@ -123,23 +146,22 @@ export default class GameScene extends Phaser.Scene {
     });
 
     this.foods.forEach((food) => {
-      food.bottomY = height - food.radius - FOOD_RULES.BOTTOM_PADDING;
+      food.bottomY = WORLD.HEIGHT - food.radius - FOOD_RULES.BOTTOM_PADDING;
       if (food.shape.y > food.bottomY) {
         food.shape.y = food.bottomY;
       }
     });
 
-    this.hud.layout(width, height);
-    this.fishInspector?.layout(width, height, hudHeight);
+    this.hud.layout(viewWidth, viewHeight);
+    this.fishInspector?.layout(viewWidth, viewHeight, hudHeight);
   }
 
-  getArenaBounds(width = this.scale.width, height = this.scale.height) {
-    const hudHeight = Math.round(height * HUD_HEIGHT_RATIO);
+  getArenaBounds() {
     return {
       x: 0,
-      y: hudHeight,
-      width,
-      height: Math.max(1, height - hudHeight),
+      y: 0,
+      width: WORLD.WIDTH,
+      height: WORLD.HEIGHT,
       obstacles: [],
     };
   }
@@ -157,6 +179,7 @@ export default class GameScene extends Phaser.Scene {
     this.updateDeathAnimations(delta);
     this.pruneDestroyedFishReferences();
     this.syncSelectedFish();
+    this.cameraController.update(delta);
 
     for (let index = this.foods.length - 1; index >= 0; index -= 1) {
       const food = this.foods[index];
@@ -183,6 +206,9 @@ export default class GameScene extends Phaser.Scene {
 
   selectTool(tool) {
     this.activeTool = this.activeTool === tool ? null : tool;
+    if (this.activeTool) {
+      this.selectFish(null);
+    }
     this.hud.setActiveTool(this.activeTool);
     this.setAllFishSelectionInteractive();
   }
@@ -215,6 +241,7 @@ export default class GameScene extends Phaser.Scene {
     const fishId = typeof fishOrId === 'object' ? fishOrId?.persistent?.id : fishOrId;
     if (fishId === null || fishId === undefined) {
       this.selectedFishId = null;
+      this.cameraController.stopFollow();
       this.fishInspector?.clearSelection();
       return;
     }
@@ -222,11 +249,13 @@ export default class GameScene extends Phaser.Scene {
     const fish = this.entities.getFishById(fishId);
     if (!fish || fish.persistent.lifeState !== LIFE_STATES.ALIVE) {
       this.selectedFishId = null;
+      this.cameraController.stopFollow();
       this.fishInspector?.clearSelection();
       return;
     }
 
     this.selectedFishId = fishId;
+    this.cameraController.followFish(fish);
     this.fishInspector?.selectFish(fish);
   }
 
@@ -241,6 +270,14 @@ export default class GameScene extends Phaser.Scene {
     this.fishInspector?.refreshCurrentState(fish);
   }
 
+  handleArenaPointerDown(pointer) {
+    if (!this.activeTool && this.selectedFishId === null) {
+      this.cameraController.beginDrag(pointer);
+      return;
+    }
+    this.handleArenaClick(pointer);
+  }
+
   handleArenaClick(pointer) {
     if (!this.activeTool) {
       this.selectFish(null);
@@ -252,12 +289,13 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     if (this.activeTool === TOOL_KEYS.FOOD) {
-      this.spawnFood(pointer.worldX, pointer.worldY);
+      this.spawnFood(worldPoint.x, worldPoint.y);
       return;
     }
 
-    this.spawnFish(pointer.worldX, pointer.worldY, this.activeTool);
+    this.spawnFish(worldPoint.x, worldPoint.y, this.activeTool);
   }
 
   spawnFood(x, y) {
@@ -270,7 +308,7 @@ export default class GameScene extends Phaser.Scene {
       id: `food-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       shape,
       radius: FOOD_RULES.RADIUS,
-      bottomY: this.scale.height - FOOD_RULES.RADIUS - FOOD_RULES.BOTTOM_PADDING,
+      bottomY: WORLD.HEIGHT - FOOD_RULES.RADIUS - FOOD_RULES.BOTTOM_PADDING,
     }));
   }
 
@@ -290,8 +328,8 @@ export default class GameScene extends Phaser.Scene {
   createInitialFish() {
     const fish = this.entities.createFish({
       species: SPECIES.SURUBI,
-      x: this.scale.width / 2,
-      y: this.scale.height / 2,
+      x: WORLD.WIDTH / 2,
+      y: WORLD.HEIGHT / 2,
     });
 
     this.createFishSprite(SPECIES.SURUBI, fish);
@@ -303,7 +341,10 @@ export default class GameScene extends Phaser.Scene {
     const { x, y } = fish.transient.position;
     const shape = this.add.image(x, y, FISH_TEXTURE[species]).setDepth(FISH_RULES.DEPTH);
     shape.setData('fishId', fish.persistent.id);
-    shape.on('pointerdown', () => this.selectFish(fish.persistent.id));
+    shape.on('pointerdown', (pointer, localX, localY, event) => {
+      event?.stopPropagation?.();
+      this.selectFish(fish.persistent.id);
+    });
     fish.references.shape = shape;
     this.setFishSelectionInteractive(fish);
     return shape;
@@ -381,6 +422,7 @@ export default class GameScene extends Phaser.Scene {
         this.fishInspector?.clearSelection();
       }
       this.selectedFishId = null;
+      this.cameraController.stopFollow();
     }
     this.movementController.unregisterFish(fishId);
     this.visionSystem.forgetFish(fishId, this.entities.fishes);
@@ -419,7 +461,11 @@ export default class GameScene extends Phaser.Scene {
   }
 
   cleanup() {
-    this.scale.off('resize', this.layout, this);
+    this.scale.off('resize', this.handleResize, this);
+    this.input.off('pointermove', this.handleCameraPointerMove);
+    this.input.off('pointerup', this.handleCameraPointerUp);
+    this.input.off('pointerupoutside', this.handleCameraPointerUp);
+    this.input.off('gameout', this.handleCameraPointerUp);
     this.unsubscribeWallet?.();
     this.clearFoods();
     this.clearFishes();

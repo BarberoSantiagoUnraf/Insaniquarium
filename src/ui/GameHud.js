@@ -13,8 +13,11 @@ export default class GameHud {
       ...handlers,
     };
 
-    this.container = scene.add.container(0, 0).setDepth(100);
-    this.background = scene.add.rectangle(0, 0, 1, 1, 0x102a3c, 0.97).setOrigin(0, 0);
+    this.container = scene.add.container(0, 0).setDepth(100).setScrollFactor(0);
+    this.background = scene.add
+      .rectangle(0, 0, 1, 1, 0x102a3c, 0.97)
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
     this.container.add(this.background);
 
     const toolConfigs = [
@@ -46,6 +49,7 @@ export default class GameHud {
         onClick: () => this.handlers.onSelectTool(tool),
       });
       button.setData('tool', tool);
+      button.setScrollFactor(0);
       return button;
     });
 
@@ -57,6 +61,7 @@ export default class GameHud {
       hoverFill: 0x28617f,
       onClick: () => this.handlers.onPause(),
     });
+    this.pauseButton.setScrollFactor(0);
 
     this.balanceText = scene.add
       .text(0, 0, 'Monedas: 0', {
@@ -65,7 +70,8 @@ export default class GameHud {
         color: '#ffd166',
         align: 'right',
       })
-      .setOrigin(1, 0.5);
+      .setOrigin(1, 0.5)
+      .setScrollFactor(0);
 
     this.container.add([...this.selectionButtons, this.pauseButton, this.balanceText]);
     this.layout(scene.scale.width, scene.scale.height);

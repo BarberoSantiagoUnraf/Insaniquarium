@@ -4,13 +4,22 @@
 
 - Proyecto base con Phaser 3.90.0 y Vite 8.3.8.
 - Pantalla inicial con Jugar y Salir.
-- Pantalla de juego con fondo provisional y un surubí centrado debajo del HUD.
+- Pantalla de juego con fondo provisional que cubre el mundo y un surubí inicial en el centro del mundo y de la vista inicial.
 - HUD superior del 20 % de la altura con herramientas, contador y pausa.
 - Menú de pausa con Continuar, Guardar y Volver al menú; la simulación se detiene al pausar.
 - Selección persistente y exclusiva de alimento, mojarritas y surubí; volver a pulsar la misma herramienta la desactiva.
 - Colocación de alimento con clic dentro del área de juego y ciclo de caída, espera de 4 segundos y desaparición.
 - Generación de mojarritas y surubíes por clic.
 - Selección de peces por clic solo cuando no hay una herramienta activa; con herramienta, el clic vuelve a colocar alimento o peces como antes.
+- El escalado usa `Phaser.Scale.RESIZE` con `window.innerWidth` y `window.innerHeight`; el mundo de simulación sigue siendo `3840x2160` y la cámara captura el viewport real de la ventana.
+- `GameScene`, `MenuScene` y `PauseScene` recalculan sus layouts al redimensionar la ventana; `CameraController.resize()` actualiza viewport, límites y objetivo de seguimiento sin mover la cámara de forma brusca.
+- El scroll se limita al mundo según el viewport actual, de modo que los bordes permiten que el pez seleccionado quede descentrado.
+- La cámara arranca centrada en el pez inicial, ubicado en el centro del mundo; el HUD queda superpuesto y fijo, por lo que los peces pueden pasar detrás de él.
+- El jugador puede arrastrar la cámara manteniendo el clic sobre el agua cuando no hay herramienta ni pez seleccionado; un clic sin movimiento no desplaza la cámara.
+- Al seleccionar un pez, la cámara sigue al pez a velocidad constante de `600 px/s`; seleccionar otro pez redirige el objetivo, y deseleccionar, matar o devorar al pez detiene el seguimiento sin mover la cámara de forma brusca.
+- En los bordes del mapa la cámara respeta sus límites, permitiendo que el pez seleccionado quede descentrado en la pantalla.
+- Elegir una herramienta limpia la selección de pez y detiene el seguimiento; los clics con herramienta se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
+- HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, la comida cae hasta el fondo del mundo y los peces se limitan al mundo completo.
 - Inspector inferior derecho con el pez seleccionado como título (`Especie #id`), estado actual destacado e historial de las últimas cinco transiciones de `behaviorState`.
 - El inspector muestra la fase de vida alineada a la derecha en la fila del título con el formato `Larva: X/Y g`; las etiquetas se definen en `FISH_STAGE_LABELS`, los valores salen de `persistent.growthProgress` y `stats.growthThreshold`, se actualizan aunque no haya transiciones de estado y en `OLD` se lee `Viejo` sin progreso.
 - El texto `Estado actual` del inspector muestra `Hambriento` cuando `transient.isHungry` es `true`, aunque el pez esté buscando presas; si no tiene hambre, usa la etiqueta de `behaviorState`.
@@ -83,6 +92,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras presa devorada: presa devorada 7/7, inspector 67/67, crecimiento 19/19, requisitos 13/13, consumo 16/16, muerte 23/23, captura/CHARGE 16/16, SURRENDER 16/16, COMFORT 10/10, cardumen 23/23, distancia preferida 22/22, Boost 12/12, rotación 14/14, hambre/supervivencia 11/11, CHASE 22/22, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
 - Verificación de Boost de comida por script Node: 14/14 comprobaciones; activación con comida visible en `SEEK_FOOD`, mayor desplazamiento, duración y cooldown, reactivación, comida recordada sin visibilidad, sin hambre, independencia entre cooldowns de evasión y comida, corte al consumir o salir, reinicio en `stopBehavior()`, activación en todas las especies con dieta base y no activación en surubí carnívoro.
 - Regresiones ejecutadas tras Boost de comida: Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
+- Verificación de cámara por script Node: 29/29 comprobaciones; mundo fijo, configuración `RESIZE` según ventana, viewport desde la cámara, límites y zoom, resize con clamp y redirección del seguimiento, arranque centrado, velocidad constante, arrastre con umbral, bloqueo con herramienta o selección, conversión de clics, límites de mundo, fondo extendido al viewport y UI fija. El script también ejecuta las condiciones en lugar de solo crear funciones.
+- Regresiones ejecutadas tras cámara adaptable: cámara 29/29, Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
 
 ## Pendiente
 

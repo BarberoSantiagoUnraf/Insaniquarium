@@ -5,6 +5,16 @@ export const SCENE_KEYS = Object.freeze({
   PAUSE: 'Pause',
 });
 
+export const WORLD = Object.freeze({
+  WIDTH: 3840,
+  HEIGHT: 2160,
+});
+
+export const CAMERA_CONTROL = Object.freeze({
+  FOLLOW_SPEED: 600,
+  DRAG_THRESHOLD: 6,
+});
+
 export const TEXTURES = Object.freeze({
   BACKGROUND: 'placeholder-background',
   FOOD: 'placeholder-food',

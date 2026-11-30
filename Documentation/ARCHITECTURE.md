@@ -18,9 +18,11 @@
 - `src/ui/fishInspectorText.js`: formato del título, etiquetas legibles de estados y fases de vida sin depender de Phaser.
 - `src/systems/Wallet.js`: saldo, validación de costo y notificaciones.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
+- `src/systems/CameraController.js`: límites, drag, seguimiento gradual y clamping de la cámara.
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
 - `src/services/saveService.js`: punto de extensión para guardado.
-- `src/config/constants.js`: constantes de escenas, texturas, herramientas, economía y reglas de peces.
+- `src/config/gameConfig.js`: resolución de la ventana y modo de escalado de Phaser.
+- `src/config/constants.js`: constantes de escenas, texturas, herramientas, economía, mundo, cámara y reglas de peces.
 - `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base, rango de multiplicador del requisito de crecimiento y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
@@ -50,7 +52,16 @@
 - La Billetera centraliza todas las operaciones económicas y el HUD se suscribe a sus cambios.
 - Al pausar `GameScene`, `update()` deja de ejecutarse y los temporizadores del alimento quedan detenidos.
 - El guardado no persiste datos todavía: `saveGame` devuelve un resultado sin guardar hasta configurar un handler.
-- El escalado usa `Phaser.Scale.RESIZE`; cada layout recalcula posiciones y tamaños.
+- El escalado usa `Phaser.Scale.RESIZE` con `window.innerWidth` y `window.innerHeight`; el mundo de simulación sigue siendo `3840x2160`.
+- La cámara usa el viewport real de la escena, límites de mundo y zoom fijo 1; el scroll se recalcula y se limita en cada resize.
+- `GameScene`, `MenuScene` y `PauseScene` convierten el evento `resize` de Phaser en anchos y altos numéricos antes de llamar a `layout()`.
+- `CameraController.resize()` actualiza viewport, límites y objetivo de seguimiento sin mover la cámara de forma brusca; los layouts usan el ancho y alto reales.
+- La cámara arranca centrada en el pez inicial, que se crea en el centro del mundo; el HUD queda superpuesto y fijo, por lo que los peces pueden pasar detrás de él.
+- `CameraController` sigue al pez seleccionado a velocidad constante (`600 px/s`), redirige el objetivo al cambiar de selección y detiene el seguimiento al deseleccionar, morir o devorar; los límites de cámara permiten que el pez quede descentrado en los bordes.
+- El drag de cámara requiere ausencia de herramienta y de pez seleccionado, usa un umbral de `6 px` para distinguir clic de arrastre y finaliza al soltar o salir del canvas.
+- HUD e inspector usan `scrollFactor(0)`; la zona interactiva del agua también es fija al viewport y los clics de herramientas se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
+- Elegir una herramienta limpia la selección de pez; seleccionar un pez detiene la propagación del clic para no iniciar un arrastre.
+- El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera; los límites de peces son el mundo completo y la comida cae hasta el fondo del mundo.
 - Los peces se registran en `EntityManager`; el surubí inicial y los comprados comparten la misma estructura de datos.
 - Los datos del pez se dividen en `persistent`, `transient` y `references`; las referencias a entidades no se consideran persistibles.
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.
