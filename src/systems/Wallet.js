@@ -1,23 +1,47 @@
+import { ECONOMY } from '../config/constants.js';
+
+const MONEY_SCALE = 10 ** ECONOMY.DECIMALS;
+
+function roundMoney(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return Math.round((value + Number.EPSILON) * MONEY_SCALE) / MONEY_SCALE;
+}
+
 export default class Wallet {
   constructor(initialBalance = 0) {
-    this.balance = Math.max(0, initialBalance);
+    this.balance = Math.max(0, roundMoney(initialBalance) ?? 0);
     this.listeners = new Set();
   }
 
   getBalance() {
-    return this.balance;
+    return roundMoney(this.balance) ?? 0;
   }
 
   canAfford(cost) {
-    return Number.isFinite(cost) && cost >= 0 && this.balance >= cost;
+    const amount = roundMoney(cost);
+    return amount !== null && amount >= 0 && this.getBalance() >= amount;
   }
 
   spend(cost) {
-    if (!this.canAfford(cost)) {
+    const amount = roundMoney(cost);
+    if (amount === null || amount < 0 || !this.canAfford(amount)) {
       return false;
     }
 
-    this.balance -= cost;
+    this.balance = roundMoney(this.getBalance() - amount) ?? 0;
+    this.notify();
+    return true;
+  }
+
+  deposit(amount) {
+    const value = roundMoney(amount);
+    if (value === null || value <= 0) {
+      return false;
+    }
+
+    this.balance = roundMoney(this.getBalance() + value) ?? 0;
     this.notify();
     return true;
   }
@@ -28,12 +52,13 @@ export default class Wallet {
     }
 
     this.listeners.add(listener);
-    listener(this.balance);
+    listener(this.getBalance());
 
     return () => this.listeners.delete(listener);
   }
 
   notify() {
-    this.listeners.forEach((listener) => listener(this.balance));
+    const balance = this.getBalance();
+    this.listeners.forEach((listener) => listener(balance));
   }
 }

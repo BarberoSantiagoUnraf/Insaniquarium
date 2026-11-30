@@ -3297,3 +3297,65 @@ Informar:
 
 No realizar commit.
 
+# Etapa 23 — Ampliación de monetización: los peces sueltan monedas
+
+Implementar la capacidad de los peces de soltar monedas aleatoriamente.
+
+## 1. Cantidad de monedas y valores
+
+1.1. Existirán 4 tipos de monedas: 0,05; 0,10; 0,25 y 0,50. La ampliación futura de la cantidad de tipos debe ser simple.
+
+1.2. Las monedas aparecerán en la posición actual del pez, se hundirán lentamente hacia el fondo y desaparecerán luego de 4 segundos en el fondo.
+
+1.3. Las monedas deben ser clickeables.
+
+1.4. Al hacer clic, la moneda tendrá una animación visual de recolección: desde su posición irá en línea recta hasta el contador de dinero y desaparecerá al llegar.
+
+1.5. Las monedas son objetos muy recurrentes: no deben crearse y destruirse constantemente. Cada instancia, al finalizar su recolección, se apagará y se almacenará en un sistema que reutilizará la instancia cuando se requiera una moneda de la misma cualidad.
+
+1.6. Cada moneda recolectada sumará su valor al dinero total.
+
+1.7. Cada moneda utilizará un sprite dedicado como tarea pendiente. Por el momento se crearán círculos de diferentes colores para cada valor.
+
+## 2. Modificación del dinero total
+
+2.1. El total de dinero debe poder contener y mostrar 2 decimales.
+
+## 3. Lógica de soltado de monedas
+
+3.1. Todos los peces podrán soltar monedas, excepto en su fase de larva.
+
+3.2. Cada pez tendrá un temporizador que elegirá aleatoriamente un valor entre 20 y 60 segundos. El valor se volverá a elegir cada vez que el pez cambie de fase.
+
+3.3. La mojarrita suelta monedas de 0,05 en fase juvenil, 0,10 en adulta y 0,25 en vieja.
+
+3.4. El surubí suelta monedas de 0,10 en fase juvenil, 0,25 en adulta y 0,50 en vieja.
+
+3.5. El dientudo suelta monedas de 0,10 en fase juvenil, 0,25 en adulta y 0,50 en vieja.
+
+## 4. Registro
+
+4.1. Agregar esta instrucción al final de `Documentation/TASKS.md`.
+
+## 5. Verificación
+
+5.1. Verificar los 4 valores, colores y texturas provisionales.
+
+5.2. Verificar caída, descanso de 4 segundos y desaparición sin crédito.
+
+5.3. Verificar clic, animación recta al contador, crédito al llegar y reutilización por tipo.
+
+5.4. Verificar que las larvas no sueltan monedas y que las demás fases usen el valor configurado.
+
+5.5. Verificar temporizador aleatorio entre 20 y 60 segundos, una moneda por vencimiento y nuevo sorteo al cambiar de fase.
+
+5.6. Verificar saldo y HUD con 2 decimales.
+
+5.7. Ejecutar regresiones y `npm run build`.
+
+## 6. Informe final
+
+Informar archivos creados y modificados, responsabilidad de cada archivo, decisiones técnicas, pruebas realizadas, problemas encontrados y decisiones que requieran confirmación.
+
+No realizar commit.
+

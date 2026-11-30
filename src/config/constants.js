@@ -21,7 +21,18 @@ export const TEXTURES = Object.freeze({
   MOJARRITA: 'placeholder-mojarrita',
   SURUBI: 'placeholder-surubi',
   PAUSE: 'placeholder-pause',
+  COIN_005: 'placeholder-coin-005',
+  COIN_010: 'placeholder-coin-010',
+  COIN_025: 'placeholder-coin-025',
+  COIN_050: 'placeholder-coin-050',
 });
+
+export const COIN_TYPES = Object.freeze([
+  Object.freeze({ id: '005', value: 0.05, color: 0xc98a3c, texture: TEXTURES.COIN_005 }),
+  Object.freeze({ id: '010', value: 0.1, color: 0xd9c26a, texture: TEXTURES.COIN_010 }),
+  Object.freeze({ id: '025', value: 0.25, color: 0xb8d8e8, texture: TEXTURES.COIN_025 }),
+  Object.freeze({ id: '050', value: 0.5, color: 0xf2f0d8, texture: TEXTURES.COIN_050 }),
+]);
 
 export const TOOL_KEYS = Object.freeze({
   FOOD: 'food',
@@ -91,6 +102,7 @@ export const FISH_TEXTURE = Object.freeze({
 
 export const ECONOMY = Object.freeze({
   INITIAL_BALANCE: 100,
+  DECIMALS: 2,
   COSTS: Object.freeze({
     [TOOL_KEYS.FOOD]: 2,
     [TOOL_KEYS.MOJARRITA]: 5,
@@ -103,6 +115,20 @@ export const FOOD_RULES = Object.freeze({
   FALL_SPEED: 70,
   REST_DURATION: 4000,
   BOTTOM_PADDING: 4,
+});
+
+export const COIN_RULES = Object.freeze({
+  RADIUS: 12,
+  FALL_SPEED: 45,
+  REST_DURATION: 4000,
+  BOTTOM_PADDING: 4,
+  COLLECT_DURATION: 650,
+  DEPTH: 25,
+});
+
+export const COIN_DROP = Object.freeze({
+  MIN_DELAY: 20000,
+  MAX_DELAY: 60000,
 });
 
 export const FISH_INSPECTOR = Object.freeze({

@@ -15,6 +15,12 @@ function randomRequirementMultiplier() {
 }
 
 export default class GrowthSystem {
+  constructor({ onGrowthStageChange } = {}) {
+    this.onGrowthStageChange = typeof onGrowthStageChange === 'function'
+      ? onGrowthStageChange
+      : null;
+  }
+
   registerIntake(fish, effectiveWeight, ratio) {
     if (!fish?.persistent) return false;
 
@@ -39,6 +45,7 @@ export default class GrowthSystem {
     fish.persistent.growthStage = GROWTH_STAGE_ORDER[stageIndex + 1];
     fish.persistent.growthRequirement = Math.ceil(currentRequirement * randomRequirementMultiplier());
     fish.persistent.growthProgress = 0;
+    this.onGrowthStageChange?.(fish);
     return true;
   }
 }

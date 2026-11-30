@@ -60,6 +60,13 @@ ull y valores provisionales identificados.
 - Contador de monedas actualizado en el HUD después de cada compra.
 - Saldo nunca negativo: una compra sin fondos no se ejecuta.
 - Servicio de guardado preparado con handler configurable.
+- Saldo y costos redondeados internamente a dos decimales; el contador del HUD siempre muestra dos decimales.
+- Cuatro tipos de moneda provisionales con círculos de colores distintos: `0.05`, `0.10`, `0.25` y `0.50`; el catálogo `COIN_TYPES` permite agregar tipos con una sola entrada.
+- Las monedas aparecen en la posición del pez, caen lentamente, descansan 4 segundos en el fondo y desaparecen sin acreditar si no se recolectan.
+- Las monedas son clickeables, detienen la propagación del clic y se animan en línea recta hasta el contador; el valor se acredita al llegar.
+- `CoinPool` reutiliza instancias por tipo: la forma se apaga al expirar o al completar la recolección y vuelve al pool; solo se destruye al cerrar la escena.
+- `CoinDropSystem` administra temporizadores individuales entre 20 y 60 segundos; las larvas no sueltan monedas y cada cambio de etapa vuelve a sortear el temporizador desde el hook `onGrowthStageChange` de `GrowthSystem`.
+- La mojarrita suelta `0.05/0.10/0.25` según juvenil/adulto/viejo; surubí y dientudo sueltan `0.10/0.25/0.50`.
 
 ## Verificación
 
@@ -94,6 +101,8 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Regresiones ejecutadas tras Boost de comida: Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
 - Verificación de cámara por script Node: 29/29 comprobaciones; mundo fijo, configuración `RESIZE` según ventana, viewport desde la cámara, límites y zoom, resize con clamp y redirección del seguimiento, arranque centrado, velocidad constante, arrastre con umbral, bloqueo con herramienta o selección, conversión de clics, límites de mundo, fondo extendido al viewport y UI fija. El script también ejecuta las condiciones en lugar de solo crear funciones.
 - Regresiones ejecutadas tras cámara adaptable: cámara 29/29, Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
+- Verificación de monedas por script Node: 47/47 comprobaciones; cuatro tipos, valores, colores y texturas, wallet decimal, caída y descanso de 4 segundos, clic con propagación detenida, animación recta al contador, crédito solo al llegar, pool por tipo, destrucción única en cleanup, larvas sin temporizador, delay 20-60 segundos, una moneda por vencimiento, valores por especie/etapa, reinicio al cambiar de fase y cableado en escena/texturas/documentación.
+- Regresiones ejecutadas tras monedas: monedas 47/47, cámara 29/29, Boost de comida 14/14, presa devorada 7/7, inspector 67/67, Boost de evasión 12/12, captura/CHARGE 16/16, COMFORT 10/10, consumo 16/16, muerte 23/23, crecimiento 19/19, requisitos 13/13, distancia preferida 22/22, cardumen 23/23, SURRENDER 16/16, rotación 14/14, etapas 18.1 11/11, etapas 19.2 22/22, etapas 19.5 7/7, limpieza de comida 7/7, ciclo de vida 9/9, datos de peces y etapas correctos y `npm run build` correcto.
 
 ## Pendiente
 

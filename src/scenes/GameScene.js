@@ -11,9 +11,12 @@ import HungerSystem from '../systems/HungerSystem.js';
 import FeedingSystem from '../systems/FeedingSystem.js';
 import GrowthSystem from '../systems/GrowthSystem.js';
 import ConsumptionSystem from '../systems/ConsumptionSystem.js';
+import CoinSystem from '../systems/CoinSystem.js';
+import CoinDropSystem from '../systems/CoinDropSystem.js';
 import { createFoodData } from '../entities/foodData.js';
 import { createAiDependencies } from '../ai/systemRoles.js';
 import {
+  COIN_RULES,
   ECONOMY,
   FISH_BY_TOOL,
   FISH_REMOVAL_REASONS,
@@ -49,7 +52,16 @@ export default class GameScene extends Phaser.Scene {
     this.movementController = new MovementController();
     this.visionSystem = new VisionSystem();
     this.hungerSystem = new HungerSystem();
-    this.growthSystem = new GrowthSystem();
+    this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
+    this.coinSystem = new CoinSystem(this, {
+      onCollected: (value) => this.wallet.deposit(value),
+    });
+    this.coinDropSystem = new CoinDropSystem({
+      spawnCoin: (type, x, y) => this.coinSystem.spawn(type, x, y),
+    });
+    this.growthSystem = new GrowthSystem({
+      onGrowthStageChange: (fish) => this.coinDropSystem.resetFishTimer(fish),
+    });
     this.consumptionSystem = new ConsumptionSystem({
       entityManager: this.entities,
       hungerSystem: this.hungerSystem,
@@ -87,7 +99,6 @@ export default class GameScene extends Phaser.Scene {
     this.selectedFishId = null;
     this.initialFish = this.createInitialFish();
     this.fish = this.initialFish.references.shape;
-    this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
 
     this.hud = new GameHud(this, {
       onSelectTool: (tool) => this.selectTool(tool),
@@ -151,6 +162,7 @@ export default class GameScene extends Phaser.Scene {
         food.shape.y = food.bottomY;
       }
     });
+    this.coinSystem?.resize(WORLD.HEIGHT - COIN_RULES.RADIUS - COIN_RULES.BOTTOM_PADDING);
 
     this.hud.layout(viewWidth, viewHeight);
     this.fishInspector?.layout(viewWidth, viewHeight, hudHeight);
@@ -180,6 +192,8 @@ export default class GameScene extends Phaser.Scene {
     this.pruneDestroyedFishReferences();
     this.syncSelectedFish();
     this.cameraController.update(delta);
+    this.coinDropSystem.update(delta, this.entities.fishes);
+    this.coinSystem.update(delta, this.cameras.main, this.hud.getBalancePosition());
 
     for (let index = this.foods.length - 1; index >= 0; index -= 1) {
       const food = this.foods[index];
@@ -426,6 +440,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this.movementController.unregisterFish(fishId);
     this.visionSystem.forgetFish(fishId, this.entities.fishes);
+    this.coinDropSystem.forgetFish(fish);
     this.fishAiController.forgetFish(fishId);
     const removed = this.entities.removeFish(fishId);
     if (this.initialFish === fish) {
@@ -468,6 +483,7 @@ export default class GameScene extends Phaser.Scene {
     this.input.off('gameout', this.handleCameraPointerUp);
     this.unsubscribeWallet?.();
     this.clearFoods();
+    this.coinSystem?.destroy();
     this.clearFishes();
     this.movementController.clear();
     this.entities.clear();

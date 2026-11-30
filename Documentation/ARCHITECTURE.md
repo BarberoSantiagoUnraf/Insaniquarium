@@ -16,7 +16,10 @@
 - `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo y seleccionado.
 - `src/ui/FishInspectorPanel.js`: panel inferior derecho con pez seleccionado, estado actual, fase de vida con progreso e historial de cambios.
 - `src/ui/fishInspectorText.js`: formato del título, etiquetas legibles de estados y fases de vida sin depender de Phaser.
-- `src/systems/Wallet.js`: saldo, validación de costo y notificaciones.
+- `src/systems/Wallet.js`: saldo con dos decimales, validación de costo, depósitos y notificaciones.
+- `src/systems/CoinSystem.js`: ciclo de monedas, caída, descanso, recolección y acreditación al llegar al contador.
+- `src/systems/CoinPool.js`: reutilización de instancias de moneda por tipo.
+- `src/systems/CoinDropSystem.js`: temporizadores individuales de soltado y emisión según especie/etapa.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
 - `src/systems/CameraController.js`: límites, drag, seguimiento gradual y clamping de la cámara.
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
@@ -26,6 +29,7 @@
 - `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base, rango de multiplicador del requisito de crecimiento y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
+- `src/entities/coinData.js`: datos temporales de cada moneda, estado de caída/descanso/recolección y valor derivado del tipo.
 - `src/entities/EntityManager.js`: registro, ids únicos, consulta y eliminación segura de peces activos.
 - `src/ai/FishAIController.js`: coordina comportamiento individual, centraliza transiciones de estado y notifica cambios al inspector.
 - `src/ai/VisionSystem.js`: percepción visual, clasificación de contactos y recuperación visual.
@@ -49,8 +53,15 @@
 - Si el pez seleccionado es consumido por otro pez, `ConsumptionSystem` informa `FISH_REMOVAL_REASONS.DEVOUR` a `GameScene.removeFish()` y el inspector conserva el título con `Estado actual: Devorado`. Los refrescos de fase/estado/historial quedan inactivos mientras el panel esté en modo devorado, y el mensaje se limpia al seleccionar otro pez o al hacer clic en agua.
 - Un `Zone` interactivo cubre solo el área debajo del HUD, por lo que los clics en el HUD no generan entidades.
 - El alimento se administra como una lista de círculos: cae, se detiene en el fondo y se destruye luego de 4 segundos.
-- La Billetera centraliza todas las operaciones económicas y el HUD se suscribe a sus cambios.
-- Al pausar `GameScene`, `update()` deja de ejecutarse y los temporizadores del alimento quedan detenidos.
+- La Billetera centraliza todas las operaciones económicas: redondea saldo, depósitos y costos a dos decimales, y el HUD se suscribe a sus cambios con formato `X.XX`.
+- Al pausar `GameScene`, `update()` deja de ejecutarse y los temporizadores del alimento y de las monedas quedan detenidos.
+- `COIN_TYPES` centraliza los cuatro valores (`0.05`, `0.10`, `0.25` y `0.50`), colores y texturas; agregar un tipo nuevo es una sola entrada del catálogo.
+- Las monedas aparecen en la posición actual del pez, caen lentamente, descansan 4 segundos en el fondo y desaparecen sin acreditar si no se recolectan.
+- Las monedas son interactivas y detienen la propagación del clic, por lo que no inician drag de cámara ni placing de herramientas.
+- La recolección se interpola en coordenadas de pantalla hasta el contador del HUD, apoyándose en el zoom fijo 1 de la cámara; el valor se acredita únicamente al llegar.
+- `CoinPool` reutiliza instancias por tipo de moneda: al finalizar la recolección o expirar en el fondo la forma se apaga y vuelve al pool; las formas se destruyen solo en `cleanup()`.
+- Los temporizadores de monedas viven en `transient.coinDrop`; las larvas no los usan y `GrowthSystem` notifica cada cambio de etapa mediante `onGrowthStageChange` para volver a sortear entre 20 y 60 segundos.
+- Las texturas provisionales de monedas se generan en `BootScene` recorriendo `COIN_TYPES`; el sprite definitivo queda pendiente.
 - El guardado no persiste datos todavía: `saveGame` devuelve un resultado sin guardar hasta configurar un handler.
 - El escalado usa `Phaser.Scale.RESIZE` con `window.innerWidth` y `window.innerHeight`; el mundo de simulación sigue siendo `3840x2160`.
 - La cámara usa el viewport real de la escena, límites de mundo y zoom fijo 1; el scroll se recalcula y se limita en cada resize.
@@ -78,6 +89,7 @@
 - `GrowthSystem` acumula peso efectivo ingerido en `persistent.growthProgress`; el peso corporal se deriva de `baseWeightByStage[growthStage] * scale` y se expone como `stats.effectiveWeight`, mientras que `stats.growthThreshold` expone el requisito persistente `persistent.growthRequirement`, inicializado desde la etapa larva y la escala individual.
 - El registro de crecimiento ocurre después del consumo confirmado: `FeedingSystem` usa el peso efectivo del alimento base y `FishAIController` toma el peso de la presa real antes de eliminarla mediante `EntityManager`. Los aportes son 100 % y 50 % respectivamente.
 - Una ingesta puede provocar una sola evolución: se cambia la etapa, se reinicia el progreso a cero y se descarta el excedente. Al evolucionar se sortea una sola vez un multiplicador entre `1.05` y `1.30`, se multiplica el requisito anterior del pez y se guarda con `Math.ceil()`. `OLD` no acumula progreso ni genera nuevos requisitos. Las dietas se derivan de la etapa actual, por lo que se aplican de inmediato al evolucionar.
+- `FISH_COIN_DROPS` centraliza el valor de moneda por especie/etapa: mojarrita `0.05/0.10/0.25`, surubí y dientudo `0.10/0.25/0.50`; larva devuelve `null`.
 - No se duplican valores derivados innecesariamente en el pez: `effectiveWeight` se calcula desde configuración y escala; `growthThreshold` es persistente porque cambia de forma aleatoria por pez. Los pesos de alimento y de todas las etapas ya están configurados; siguen en `null` la regla de instinto a evasión, las zonas de escondite/sombra y la recuperación parcial de hambre.
 - `MovementController` administra rumbo, velocidad, colisiones simples, evasión, `SEEK_FOOD`, `APPROACH_PREY`, `CHASE` y `CHARGE`; `FishAIController` prioriza `EVADE`, orquesta transiciones de caza, cooldown de charge y consumo seguro de presas vía `EntityManager`; `HungerSystem` recupera hambre.
 - `VisionSystem` no cambia estado/movimiento: solo registra contactos visibles, última posición conocida y `recoveryTimer` independiente por contacto.
@@ -93,6 +105,7 @@
 - Fondo: profundidad 0.
 - Peces: profundidad 10.
 - Alimento: profundidad 20.
+- Monedas: profundidad 25.
 - Inspector de peces: profundidad 90.
 - HUD: profundidad 100.
 - Menú de pausa: escena separada por encima de `GameScene`.

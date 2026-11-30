@@ -1,4 +1,4 @@
-﻿import { FISH_RULES, GROWTH_STAGES, SPECIES } from './constants.js';
+﻿import { COIN_TYPES, FISH_RULES, GROWTH_STAGES, SPECIES } from './constants.js';
 
 function isValidNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
@@ -128,6 +128,35 @@ export const GROWTH_STAGE_ORDER = Object.freeze([
   GROWTH_STAGES.ADULT,
   GROWTH_STAGES.OLD,
 ]);
+
+const [COIN_005, COIN_010, COIN_025, COIN_050] = COIN_TYPES;
+
+export const FISH_COIN_DROPS = Object.freeze({
+  [SPECIES.MOJARRITA]: Object.freeze({
+    [GROWTH_STAGES.LARV]: null,
+    [GROWTH_STAGES.JUVENILE]: COIN_005,
+    [GROWTH_STAGES.ADULT]: COIN_010,
+    [GROWTH_STAGES.OLD]: COIN_025,
+  }),
+  [SPECIES.SURUBI]: Object.freeze({
+    [GROWTH_STAGES.LARV]: null,
+    [GROWTH_STAGES.JUVENILE]: COIN_010,
+    [GROWTH_STAGES.ADULT]: COIN_025,
+    [GROWTH_STAGES.OLD]: COIN_050,
+  }),
+  [SPECIES.DIENTUDO]: Object.freeze({
+    [GROWTH_STAGES.LARV]: null,
+    [GROWTH_STAGES.JUVENILE]: COIN_010,
+    [GROWTH_STAGES.ADULT]: COIN_025,
+    [GROWTH_STAGES.OLD]: COIN_050,
+  }),
+});
+
+export function getFishCoinType(fish) {
+  const species = fish?.persistent?.species;
+  const stage = fish?.persistent?.growthStage;
+  return FISH_COIN_DROPS[species]?.[stage] ?? null;
+}
 
 function upToStage(maxStage) {
   const maxIndex = GROWTH_STAGE_ORDER.indexOf(maxStage);

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import UiButton from './UiButton.js';
-import { HUD_HEIGHT_RATIO, TEXTURES, TOOL_KEYS } from '../config/constants.js';
+import { ECONOMY, HUD_HEIGHT_RATIO, TEXTURES, TOOL_KEYS } from '../config/constants.js';
 
 const noop = () => {};
 
@@ -64,7 +64,7 @@ export default class GameHud {
     this.pauseButton.setScrollFactor(0);
 
     this.balanceText = scene.add
-      .text(0, 0, 'Monedas: 0', {
+      .text(0, 0, `Monedas: ${(0).toFixed(ECONOMY.DECIMALS)}`, {
         fontFamily: 'Arial, sans-serif',
         fontSize: '18px',
         color: '#ffd166',
@@ -84,7 +84,12 @@ export default class GameHud {
   }
 
   setBalance(balance) {
-    this.balanceText.setText(`Monedas: ${balance}`);
+    const value = Number.isFinite(balance) ? balance : 0;
+    this.balanceText.setText(`Monedas: ${value.toFixed(ECONOMY.DECIMALS)}`);
+  }
+
+  getBalancePosition() {
+    return { x: this.balanceText.x, y: this.balanceText.y };
   }
 
   layout(width, height) {

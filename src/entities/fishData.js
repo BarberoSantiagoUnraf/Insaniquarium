@@ -28,6 +28,10 @@ export function createFishData({ id, species, x, y }) {
       hunger: null,
       hungerTimer: 0,
       survivalTimer: 0,
+      coinDrop: {
+        delay: null,
+        elapsed: 0,
+      },
       isHungry: false,
       isSeekingFood: false,
       position: { x, y },

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SCENE_KEYS, TEXTURES } from '../config/constants.js';
+import { COIN_TYPES, SCENE_KEYS, TEXTURES } from '../config/constants.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -25,6 +25,15 @@ export default class BootScene extends Phaser.Scene {
     graphics.fillCircle(39, 36, 6);
     graphics.generateTexture(TEXTURES.FOOD, 64, 64);
     graphics.clear();
+
+    COIN_TYPES.forEach((coin) => {
+      graphics.fillStyle(coin.color, 1);
+      graphics.fillCircle(16, 16, 12);
+      graphics.lineStyle(2, 0xffffff, 0.85);
+      graphics.strokeCircle(16, 16, 12);
+      graphics.generateTexture(coin.texture, 32, 32);
+      graphics.clear();
+    });
 
     graphics.fillStyle(0xb9d8e6, 1);
     graphics.fillEllipse(52, 24, 70, 28);
