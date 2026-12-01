@@ -1179,14 +1179,21 @@ export default class FishAIController {
     for (const entry of this.movementController?.entries?.values() ?? []) {
       const state = entry.fish.transient;
       if (state.evasion?.threatId === fishId) {
-        state.evasion.active = false;
-        state.evasion.threatId = null;
-        state.evasion.threatLastPosition = null;
+        // endEvasion limpia la evasión y además resuelve el estado (EVADE -> siguiente estado),
+        // en vez de dejar el estado en EVADE con evasion.active = false.
+        if (state.behaviorState === BEHAVIOR_STATES.EVADE) {
+          this.endEvasion(entry);
+        } else {
+          this.clearEvasion(entry);
+        }
       }
       if (state.surrender?.threatId === fishId) {
-        state.surrender.active = false;
-        state.surrender.threatId = null;
-        state.surrender.anchor = null;
+        const wasSurrendering = state.behaviorState === BEHAVIOR_STATES.SURRENDER;
+        this.clearSurrender(entry);
+        if (wasSurrendering) {
+          this.setBehaviorState(entry.fish, BEHAVIOR_STATES.ROAM);
+          state.isSeekingFood = false;
+        }
       }
       if (state.feeding?.targetId === fishId) {
         state.feeding.targetId = null;

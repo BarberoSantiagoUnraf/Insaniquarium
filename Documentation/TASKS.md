@@ -3545,3 +3545,16 @@ No realizar commit.
 - [x] Verificar secuencia, pagos, fill, textos y DIENTUDO por script Node, y ejecutar `npm.cmd run build` correctamente.
 
 No realizar commit.
+
+### Anexo de la etapa 28 - correcciones de cierre
+
+Realización de las modificaciones surgidas de la revisión y las pruebas de la etapa 28. Con este anexo la etapa queda completada y cerrada.
+
+- [x] Corregir `FishAIController.forgetFish()` para que, al eliminar un pez que es la amenaza de otro, el pez en `EVADE` finalice la evasión con `endEvasion()` y el pez en `SURRENDER` limpie la rendición con `clearSurrender()` y vuelva a `ROAM`, en lugar de quedar en el estado con su bandera apagada.
+- [x] Agregar `setScrollFactor(0)` al rectángulo interactivo de `UnlockOverlay` para que los candados de la tienda, introducidos en esta etapa, reciban clics con la cámara desplazada y los desbloqueos puedan pagarse.
+- [x] Reproducir ambos errores en el juego antes del cambio (8/8 peces trabados; candados sin respuesta con la cámara en `960,540`) y verificar el resultado después (0/8; desbloqueos y compras correctos).
+- [x] Ejecutar `npm run build` correctamente y una prueba de 75 s sin errores de consola.
+- [x] Actualizar `ARCHITECTURE.md`, `CURRENT_STATE.md` y `CHANGELOG.md`.
+- [x] Dar por completada y cerrada la etapa 28.
+
+No realizar commit.

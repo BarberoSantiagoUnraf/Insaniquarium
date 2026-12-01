@@ -21,7 +21,9 @@ export default class UnlockOverlay {
     this.lastCurrentPrice = null;
 
     this.container = scene.add.container(0, 0).setDepth(101).setScrollFactor(0);
-    this.background = scene.add.rectangle(0, 0, this.width, this.height, 0x102a3c, HUD_BACKGROUND_ALPHA).setOrigin(0, 0);
+    this.background = scene.add.rectangle(0, 0, this.width, this.height, 0x102a3c, HUD_BACKGROUND_ALPHA)
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
     this.progress = scene.add.rectangle(0, this.height, this.width, 0, SHOP_UNLOCKS.PROGRESS_COLOR, SHOP_UNLOCKS.PROGRESS_ALPHA)
       .setOrigin(0, 1);
     this.icon = scene.add.image(this.width / 2, this.height * 0.36, TEXTURES.LOCK_QUESTION);

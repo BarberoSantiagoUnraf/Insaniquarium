@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2026-12-01 - Anexo de la etapa 28: correcciones de cierre (peces trabados en EVADE/SURRENDER y overlay de desbloqueo)
+- `FishAIController.forgetFish()` ya no deja a un pez en `EVADE` o `SURRENDER` con su bandera de actividad apagada cuando desaparece su depredador: si la amenaza era el pez eliminado, reutiliza `endEvasion()` (que resuelve el estado siguiente: caza, `SEEK_FOOD` o `ROAM`) o `clearSurrender()` seguido de `ROAM`. Antes el pez seguía en `updateEvade()` indefinidamente o quedaba congelado en `updateSurrender()`, porque ambos estados están protegidos y el temporizador de rendición ya no avanzaba.
+- `UnlockOverlay`: el rectángulo interactivo usa `setScrollFactor(0)`. Phaser aplica el scroll factor del propio hijo al hacer hit-test, por lo que con la cámara desplazada (posición inicial `960,540`) los clics sobre los candados no llegaban y no se podía pagar el desbloqueo.
+- Documentación: `ARCHITECTURE.md`, `CURRENT_STATE.md` y `TASKS.md` registran ambos cambios; el anexo completa y cierra la etapa 28.
+- Verificación en Chromium headless sobre el build: reproducción en el juego antes del cambio con 8/8 peces trabados (4 evasiones naturales y 4 rendiciones forzadas con `startSurrender()`) y 0/8 después; flujo de UI 20/20 (desbloqueos, compra de alimento y peces, pausa, volver al menú); prueba de 75 s sin errores de consola ni estados inconsistentes; `npm run build` OK. Sin commit ni push.
+
 ## 2026-12-01 - Progresión por desbloqueos de tienda
 - Los cuatro botones de tienda (`Alimento`, `Mojarrita`, `Surubí`, `Dientudo`) inician bloqueados por overlays sólidos con placeholder `?` y texto `-----`; solo el overlay activo en secuencia acepta pagos con la billetera.
 - Cada botón tiene 3 pagos configurados en `SHOP_UNLOCKS` (Alimento 0.05/0.10/0.10, Mojarrita 0.10/0.10/0.25, Surubí 1/2.5/4, Dientudo 2.5/5/8); el progreso verde al 50% avanza por tercios desde abajo y el precio se actualiza tras cada pago.

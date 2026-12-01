@@ -9,6 +9,7 @@
 - Los botones de compra del HUD son cuadrados de `120x120 px`, están alineados a la izquierda con separación fija de `10 px` y muestran el icono sobre el costo (`$0.02`, `$2`, `$10`, `$15`).
 - La tipografía de HUD, menú, pausa e inspector se escala 20 % mediante `scaleFont()`; el botón de pausa conserva su forma y layout horizontal.
 - Progresión de tienda por desbloqueos: los cuatro botones inician bloqueados por un overlay sólido con `?` y precio/`-----`; solo el botón activo en secuencia acepta pagos. Cada botón tiene 3 pagos (Alimento 0.05/0.10/0.10, Mojarrita 0.10/0.10/0.25, Surubí 1/2.5/4, Dientudo 2.5/5/8), el relleno verde avanza por tercios, al tercer pago se habilita el botón y aparece un popup no pausante con descripción y `Continuar`.
+- El rectángulo interactivo de cada `UnlockOverlay` usa `scrollFactor(0)`, por lo que los candados de la tienda reciben clics aunque la cámara esté desplazada.
 - Menú de pausa con Continuar, Guardar y Volver al menú; la simulación se detiene al pausar.
 - Selección persistente y exclusiva de alimento, mojarritas y surubí; volver a pulsar la misma herramienta la desactiva.
 - Colocación de alimento con clic dentro del área de juego y ciclo de caída, espera de 4 segundos y desaparición.
@@ -37,6 +38,7 @@
 - Consumo de presa en el mismo frame: `FishAIController.update()` omite peces sin `references.shape`, de modo que una presa eliminada por CHARGE no continúa hacia `EVADE` ni otros comportamientos.
 - Sistema de visión por pez: cono 270° (90° ciego posterior) orientado a la cabeza, alcance efectivo isionRange * scale, clasificación de alimento/presa/amenaza/compañero, última posición conocida y temporizador independiente de recuperación visual.
 - Limpieza de referencias de comida: `VisionSystem.forgetFood()` elimina contactos de alimento en todos los peces y `GameScene.removeFood()` lo aplica antes de retirar y destruir la representación visual; eliminar una comida ya removida no produce efectos.
+- Limpieza de referencias de pez: `FishAIController.forgetFish()` limpia las referencias a un pez eliminado en todos los demás. Si el pez eliminado era la amenaza de un pez en `EVADE`, este finaliza la evasión con `endEvasion()` y pasa a su estado siguiente; si era la amenaza de un pez en `SURRENDER`, se limpia la rendición y el pez vuelve a `ROAM`. Ya no quedan peces en `EVADE`/`SURRENDER` con `evasion.active`/`surrender.active` apagados.
 - Estructura común de datos de peces con identificador, especie, etapa, escala e instinto individuales, separando datos persistentes, temporales y referencias.
 - Registro de todos los peces en EntityManager, incluido el surubí inicial.
 - Configuración independiente para mojarrita, surubí y dientudo, con parámetros no definidos en 
@@ -121,6 +123,7 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - Verificación del fondo del menú y la opacidad del HUD: la imagen `PantallaPrincipal.png` se registra como textura, se reescala en cada `layout()` manteniendo su proporción y el fondo del HUD usa `HUD_BACKGROUND_ALPHA = 0.70` sin afectar botones ni texto.
 - Verificación de límites nadables por script Node: 8/8 comprobaciones; `y = 486`, `height = 1674`, proporción `22.5%`, spawn clampeado para escalas `0.7/1.0/1.3`, 400 frames sin cruzar `y = 486` en ROAM, SEEK_FOOD, EVADE, COMFORT y SURRENDER para las tres especies, y muerte finalizando en la superficie `486`.
 - `npm run build` ejecutado correctamente tras la restricción de la franja superior.
+- Verificación del anexo de la Etapa 28 (peces trabados y overlay de desbloqueo) en Chromium headless sobre el build (no por script Node): `forgetFish()` reproducido con un dientudo larva y mojarritas larva, con 4/4 evasiones naturales y 4/4 rendiciones forzadas con `startSurrender()` trabadas antes del cambio y 0/8 después (el pez vuelve a `ROAM` de inmediato); flujo de UI 20/20 (desbloqueo de Alimento y Mojarrita con popup, compra de 5 alimentos a `$0.02`, compra de 2 mojarritas a `$2`, rechazo sin saldo, pausa con peces detenidos, continuar, 4 ciclos pausa/menú/jugar sin fugas, resize y `Salir`); prueba de 75 s con las tres especies y comida sin errores de consola, sin posiciones `NaN` y sin peces en estado inconsistente. Los scripts Node ad-hoc de etapas anteriores no están en el repositorio y no se volvieron a ejecutar. `npm run build` correcto.
 
 ## Pendiente
 
