@@ -1,5 +1,19 @@
 ﻿# Changelog
 
+## 2026-12-01 - Zona nadable restringida
+- `WORLD.TOP_RESTRICTED_RATIO` deriva los `486 px` superiores desde una altura de fondo de `2160 px` (`22.5%`) y `getFishArenaBounds()` expone la zona nadable restante (`y = 486`, `height = 1674`).
+- `GameScene.getArenaBounds()` usa ese helper como única fuente para IA, movement y muerte; la cámara mantiene los límites completos del world.
+- Todo pez inicial, comprado o reubicado pasa por `syncFishToArena()`, por lo que aparece dentro de la zona válida incluso si el clic cae en la franja restringida; el ascenso de muerte finaliza en `y = 486`.
+- `ARCHITECTURE.md` y `CURRENT_STATE.md` documentan la proporción, el clamp de spawn y la superficie de muerte.
+- Verificación: script Node ad-hoc 8/8 comprobaciones (bounds, spawn, cinco estados con tres especies y tres escalas, y superficie de muerte) y `npm.cmd run build` OK. Sin commit ni push.
+
+## 2026-12-01 - Fondo del menú y opacidad del HUD
+- `assets/PantallaPrincipal.png` se incorpora al manifiesto de assets como `MENU_BACKGROUND` y se precarga desde `BootScene`.
+- `MenuScene` muestra el fondo real en capa inferior y lo reescala con `cover` desde `layoutBackground()` al crear la escena y al redimensionar.
+- `HUD_BACKGROUND_ALPHA = 0.70` reemplaza el alpha fijo del rectángulo de fondo del HUD; botones, iconos y texto no cambian.
+- Documentación: `ARCHITECTURE.md` y `CURRENT_STATE.md` registran el asset, el escalado del fondo del menú y la opacidad del HUD.
+- Verificación: `npm run build` OK y comprobación de la imagen emitida en `dist/assets`. Sin commit ni push.
+
 ## 0.3.0
 
 - Incorporación de la estructura común de datos de peces y del `EntityManager`.

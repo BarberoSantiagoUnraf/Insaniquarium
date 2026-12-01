@@ -8,7 +8,19 @@ export const SCENE_KEYS = Object.freeze({
 export const WORLD = Object.freeze({
   WIDTH: 3840,
   HEIGHT: 2160,
+  TOP_RESTRICTED_RATIO: 486 / 2160,
 });
+
+export function getFishArenaBounds() {
+  const top = WORLD.HEIGHT * WORLD.TOP_RESTRICTED_RATIO;
+  return {
+    x: 0,
+    y: top,
+    width: WORLD.WIDTH,
+    height: WORLD.HEIGHT - top,
+    obstacles: [],
+  };
+}
 
 export const REFERENCE_RESOLUTION = Object.freeze({
   WIDTH: 1920,
@@ -22,6 +34,7 @@ export const CAMERA_CONTROL = Object.freeze({
 
 export const TEXTURES = Object.freeze({
   BACKGROUND: 'background',
+  MENU_BACKGROUND: 'menu-background',
   FOOD: 'placeholder-food',
   MOJARRITA: 'fish-mojarrita-adult',
   SURUBI: 'fish-surubi-adult',
@@ -135,25 +148,26 @@ export const FISH_BY_TOOL = Object.freeze({
   [TOOL_KEYS.SURUBI]: SPECIES.SURUBI,
 });
 
+// valores fijos de la tienda
 export const ECONOMY = Object.freeze({
-  INITIAL_BALANCE: 100,
+  INITIAL_BALANCE: 5,
   DECIMALS: 2,
   COSTS: Object.freeze({
-    [TOOL_KEYS.FOOD]: 2,
-    [TOOL_KEYS.MOJARRITA]: 5,
-    [TOOL_KEYS.SURUBI]: 20,
+    [TOOL_KEYS.FOOD]: 0.02,
+    [TOOL_KEYS.MOJARRITA]: 2,
+    [TOOL_KEYS.SURUBI]: 10,
   }),
 });
 
 export const FOOD_RULES = Object.freeze({
   RADIUS: 9,
-  FALL_SPEED: 70,
+  FALL_SPEED: 45,
   REST_DURATION: 4000,
   BOTTOM_PADDING: 4,
 });
 
 export const COIN_RULES = Object.freeze({
-  RADIUS: 12,
+  RADIUS: 60,
   FALL_SPEED: 45,
   REST_DURATION: 4000,
   BOTTOM_PADDING: 4,
@@ -162,17 +176,18 @@ export const COIN_RULES = Object.freeze({
 });
 
 export const COIN_DROP = Object.freeze({
-  MIN_DELAY: 20000,
-  MAX_DELAY: 60000,
+  MIN_DELAY: 15000,
+  MAX_DELAY: 50000,
 });
 
 export const FISH_INSPECTOR = Object.freeze({
   DEPTH: 90,
-  WIDTH: Object.freeze({ MIN: 220, MAX: 340, RATIO: 0.28 }),
-  HEIGHT: Object.freeze({ MIN: 150, MAX: 240, RATIO: 0.34 }),
+  WIDTH: Object.freeze({ MIN: 220, MAX: 640, RATIO: 0.28 }),
+  HEIGHT: Object.freeze({ MIN: 150, MAX: 360, RATIO: 0.34 }),
   MARGIN: 12,
   MAX_HISTORY_LINES: 5,
   DEVOURED_TEXT: 'Estado actual: Devorado',
 });
 
 export const HUD_HEIGHT_RATIO = 0.2;
+export const HUD_BACKGROUND_ALPHA = 0.7;

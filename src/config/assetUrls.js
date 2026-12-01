@@ -1,4 +1,5 @@
 import backgroundUrl from '../../assets/background.png';
+import menuBackgroundUrl from '../../assets/PantallaPrincipal.png';
 import mojarritaLarvaUrl from '../../assets/S_Mojarrita_Larva.png';
 import mojarritaJuvenileUrl from '../../assets/S_Mojarrita_Joven.png';
 import mojarritaAdultUrl from '../../assets/S_Mojarrita_Adulto.png';
@@ -11,6 +12,7 @@ import { TEXTURES } from './constants.js';
 
 export const IMAGE_ASSETS = Object.freeze([
   Object.freeze({ key: TEXTURES.BACKGROUND, url: backgroundUrl }),
+  Object.freeze({ key: TEXTURES.MENU_BACKGROUND, url: menuBackgroundUrl }),
   Object.freeze({ key: TEXTURES.MOJARRITA_LARVA, url: mojarritaLarvaUrl }),
   Object.freeze({ key: TEXTURES.MOJARRITA_JUVENILE, url: mojarritaJuvenileUrl }),
   Object.freeze({ key: TEXTURES.MOJARRITA, url: mojarritaAdultUrl }),

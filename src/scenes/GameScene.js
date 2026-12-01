@@ -28,6 +28,7 @@ import {
   TEXTURES,
   TOOL_KEYS,
   WORLD,
+  getFishArenaBounds,
   getFishTextureKey,
   getResolutionScale,
 } from '../config/constants.js';
@@ -172,13 +173,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   getArenaBounds() {
-    return {
-      x: 0,
-      y: 0,
-      width: WORLD.WIDTH,
-      height: WORLD.HEIGHT,
-      obstacles: [],
-    };
+    return getFishArenaBounds();
   }
 
   update(time, delta) {
@@ -352,7 +347,7 @@ export default class GameScene extends Phaser.Scene {
     });
 
     this.createFishSprite(SPECIES.SURUBI, fish);
-    this.movementController.registerFish(fish, this.getArenaBounds());
+    this.movementController.syncFishToArena(fish, this.getArenaBounds());
     return fish;
   }
 
@@ -414,7 +409,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.createFishSprite(species, fish);
-    this.movementController.registerFish(fish, this.getArenaBounds());
+    this.movementController.syncFishToArena(fish, this.getArenaBounds());
     return fish;
   }
 

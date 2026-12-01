@@ -32,9 +32,9 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     }),
   }),
   HABITUAL_SPEED: Object.freeze({
-    [SPECIES.MOJARRITA]: 62,
-    [SPECIES.SURUBI]: 46,
-    [SPECIES.DIENTUDO]: 54,
+    [SPECIES.MOJARRITA]: 80,
+    [SPECIES.SURUBI]: 80,
+    [SPECIES.DIENTUDO]: 80,
   }),
   DIRECTION_CHANGE_INTERVAL: Object.freeze({
     [SPECIES.MOJARRITA]: 1800,
@@ -113,12 +113,12 @@ export const PROVISIONAL_FISH_VALUES = Object.freeze({
     RECOVERY_AMOUNT: null,
   }),
   SURVIVAL: Object.freeze({
-    MAX_DURATION: 180000,
+    MAX_DURATION: 60000,
   }),
   DEATH: Object.freeze({
     ROTATION: Math.PI,
     ROTATION_DURATION: 700,
-    ASCENT_SPEED: 35,
+    ASCENT_SPEED: 55,
   }),
 });
 
@@ -247,18 +247,18 @@ function createSpeciesConfig(species) {
     visionRange: PROVISIONAL_FISH_VALUES.VISION_RANGE[species],
     visualRecoveryTime: PROVISIONAL_FISH_VALUES.VISUAL_RECOVERY_TIME[species],
     boost: {
-      speedMultiplier: 1.6,
-      duration: 600,
+      speedMultiplier: 5,
+      duration: 1500,
       cooldown: 3000,
     },
     chase: {
-      speedMultiplier: 2.3,
+      speedMultiplier: 5,
       activationDistance: 200,
-      maxDuration: 1200,
+      maxDuration: 2000,
     },
     charge: {
-      speedMultiplier: species === SPECIES.DIENTUDO ? 1.8 : species === SPECIES.SURUBI ? 2.0 : null,
-      maxDuration: species === SPECIES.DIENTUDO ? 1300 : species === SPECIES.SURUBI ? 1500 : null,
+      speedMultiplier: species === SPECIES.DIENTUDO ? 5 : species === SPECIES.SURUBI ? 2.0 : null,
+      maxDuration: species === SPECIES.DIENTUDO ? 2300 : species === SPECIES.SURUBI ? 2500 : null,
       cooldown: species === SPECIES.DIENTUDO ? 3000 : species === SPECIES.SURUBI ? 3500 : null,
     },
     evadeDuration: PROVISIONAL_FISH_VALUES.EVASION_DURATION_BASE[species],
@@ -318,7 +318,7 @@ export const GROWTH_INTAKE_RATIO = Object.freeze({
 });
 
 export const GROWTH_REQUIREMENT_MULTIPLIER = Object.freeze({
-  MIN: 1.05,
+  MIN: 1.0,
   MAX: 1.3,
 });
 

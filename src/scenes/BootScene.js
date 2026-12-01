@@ -27,7 +27,7 @@ export default class BootScene extends Phaser.Scene {
       graphics.fillCircle(16, 16, 12);
       graphics.lineStyle(2, 0xffffff, 0.85);
       graphics.strokeCircle(16, 16, 12);
-      graphics.generateTexture(coin.texture, 32, 32);
+      graphics.generateTexture(coin.texture, 60, 60);
       graphics.clear();
     });
 

@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import UiButton from './UiButton.js';
-import { ECONOMY, HUD_HEIGHT_RATIO, TEXTURES, TOOL_KEYS } from '../config/constants.js';
+import {
+  ECONOMY,
+  HUD_BACKGROUND_ALPHA,
+  HUD_HEIGHT_RATIO,
+  TEXTURES,
+  TOOL_KEYS,
+} from '../config/constants.js';
 
 const noop = () => {};
 
@@ -15,7 +21,7 @@ export default class GameHud {
 
     this.container = scene.add.container(0, 0).setDepth(100).setScrollFactor(0);
     this.background = scene.add
-      .rectangle(0, 0, 1, 1, 0x102a3c, 0.97)
+      .rectangle(0, 0, 1, 1, 0x102a3c, HUD_BACKGROUND_ALPHA)
       .setOrigin(0, 0)
       .setScrollFactor(0);
     this.container.add(this.background);

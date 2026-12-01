@@ -8,8 +8,8 @@
 
 ## Estructura
 
-- `src/scenes/BootScene.js`: precarga los sprites reales y el fondo, genera las texturas provisionales restantes y arranca `MenuScene`.
-- `src/scenes/MenuScene.js`: pantalla inicial con botones Jugar y Salir.
+- `src/scenes/BootScene.js`: precarga los sprites reales, el fondo del juego y el fondo del menú, genera las texturas provisionales restantes y arranca `MenuScene`.
+- `src/scenes/MenuScene.js`: pantalla inicial con fondo real, botones Jugar y Salir y layout adaptable al viewport.
 - `src/scenes/GameScene.js`: escenario, herramientas, entidades y ciclo de alimento.
 - `src/scenes/PauseScene.js`: menú de pausa superpuesto.
 - `src/ui/GameHud.js`: HUD superior, selección de herramientas y contador.
@@ -25,8 +25,8 @@
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
 - `src/services/saveService.js`: punto de extensión para guardado.
 - `src/config/gameConfig.js`: resolución de la ventana y modo de escalado de Phaser.
-- `src/config/assetUrls.js`: manifiesto de imports de Vite con las imágenes reales (fondo y sprites por especie/etapa).
-- `src/config/constants.js`: constantes de escenas, texturas por especie/etapa, resolución de referencia, herramientas, economía, mundo, cámara y reglas de peces.
+- `src/config/assetUrls.js`: manifiesto de imports de Vite con las imágenes reales (fondo del juego, fondo del menú y sprites por especie/etapa).
+- `src/config/constants.js`: constantes de escenas, texturas por especie/etapa, resolución de referencia, herramientas, economía, mundo, cámara, HUD y reglas de peces.
 - `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base, rango de multiplicador del requisito de crecimiento y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
@@ -44,6 +44,8 @@
 - El HUD es un componente independiente dentro de `GameScene`.
 - La pausa usa una escena paralela: `GameScene` se detiene y `PauseScene` mantiene la interfaz activa.
 - Los sprites de fondo, mojarrita y surubí son imágenes reales importadas con Vite desde `assets/`; el dientudo, el alimento, las monedas y la pausa siguen siendo texturas provisionales generadas en `BootScene`, reemplazables sin tocar las escenas.
+- `PantallaPrincipal.png` se carga como `MENU_BACKGROUND` desde el manifiesto de assets y `MenuScene.layoutBackground()` la escala con `cover` en cada `layout()`, manteniendo su proporción y cubriendo el viewport.
+- `HUD_BACKGROUND_ALPHA = 0.70` controla únicamente la opacidad del rectángulo de fondo del HUD; botones, iconos y texto conservan su opacidad original.
 - `UiButton.resize()` devuelve `this` para permitir encadenar `.setPosition()`.
 - El `hitArea` de `UiButton` usa `(0, 0, width, height)` porque Phaser ya suma el `displayOrigin` del Container.
 - La selección de herramientas es exclusiva y se alterna al volver a pulsar el mismo botón.
@@ -73,7 +75,11 @@
 - El drag de cámara requiere ausencia de herramienta y de pez seleccionado, usa un umbral de `6 px` para distinguir clic de arrastre y finaliza al soltar o salir del canvas.
 - HUD e inspector usan `scrollFactor(0)`; la zona interactiva del agua también es fija al viewport y los clics de herramientas se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
 - Elegir una herramienta limpia la selección de pez; seleccionar un pez detiene la propagación del clic para no iniciar un arrastre.
-- El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera y aplica `tileScale = displayScale` para seguir la misma escala visual que peces, alimento y monedas; los límites de peces son el mundo completo y la comida cae hasta el fondo del mundo.
+- El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera y aplica `tileScale = displayScale` para seguir la misma escala visual que peces, alimento y monedas; la comida cae hasta el fondo del mundo.
+- `WORLD.TOP_RESTRICTED_RATIO` deriva los `486 px` restringidos desde una altura de fondo de `2160 px` (`22.5%`). `getFishArenaBounds()` devuelve la zona nadable con `y = WORLD.HEIGHT * TOP_RESTRICTED_RATIO` y `height = WORLD.HEIGHT - y`, por lo que la franja conserva su proporción si cambia el world o el tamaño de la ventana.
+- `GameScene.getArenaBounds()` es la única fuente de límites para IA, movement y muerte; la cámara conserva los límites completos del world para que la franja restringida siga siendo visible.
+- Todo pez creado o reubicado pasa por `MovementController.syncFishToArena()`, que registra bounds y clampea el sprite completo dentro de la zona nadable; si el jugador coloca un pez en la franja superior, aparece justo debajo de `y = 486`.
+- La animación de muerte usa `bounds.y` como superficie, por lo que el ascenso finaliza en `y = 486` y no cruza la franja restringida.
 - Los peces se registran en `EntityManager`; el surubí inicial y los comprados comparten la misma estructura de datos.
 - Los datos del pez se dividen en `persistent`, `transient` y `references`; las referencias a entidades no se consideran persistibles.
 - Los parámetros derivados se calculan con `deriveFishStats()` y se exponen como getter, sin duplicarlos en el pez.

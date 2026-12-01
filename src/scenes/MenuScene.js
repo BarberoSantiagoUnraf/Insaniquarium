@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import UiButton from '../ui/UiButton.js';
-import { SCENE_KEYS } from '../config/constants.js';
+import { SCENE_KEYS, TEXTURES } from '../config/constants.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -9,6 +9,8 @@ export default class MenuScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor('#0b2130');
+
+    this.menuBackground = this.add.image(0, 0, TEXTURES.MENU_BACKGROUND);
 
     this.title = this.add.text(0, 0, 'Insaniquarium', {
       fontFamily: 'Arial, sans-serif',
@@ -51,6 +53,8 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   layout(width, height) {
+    this.layoutBackground(width, height);
+
     const centerX = width / 2;
     const buttonWidth = Phaser.Math.Clamp(width * 0.28, 200, 340);
     const buttonHeight = Phaser.Math.Clamp(height * 0.09, 52, 74);
@@ -64,6 +68,15 @@ export default class MenuScene extends Phaser.Scene {
       .resize(buttonWidth, buttonHeight, buttonFontSize)
       .setPosition(centerX, height * 0.53 + buttonHeight + 16);
     this.exitMessage.setPosition(centerX, height * 0.53 + (buttonHeight + 16) * 2 + 24);
+  }
+
+  layoutBackground(width, height) {
+    const source = this.textures.get(TEXTURES.MENU_BACKGROUND).getSourceImage();
+    const sourceWidth = source?.width || width;
+    const sourceHeight = source?.height || height;
+    const scale = Math.max(width / sourceWidth, height / sourceHeight);
+
+    this.menuBackground.setPosition(width / 2, height / 2).setScale(scale);
   }
 
   handleExit() {

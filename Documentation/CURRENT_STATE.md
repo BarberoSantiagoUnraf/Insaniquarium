@@ -3,9 +3,9 @@
 ## Implementado
 
 - Proyecto base con Phaser 3.90.0 y Vite 8.3.8.
-- Pantalla inicial con Jugar y Salir.
+- Pantalla inicial con fondo real (`PantallaPrincipal.png`), escalado para cubrir el viewport sin deformarse, y botones Jugar y Salir.
 - Pantalla de juego con fondo real (`background.png`) que cubre el mundo y un surubí inicial en el centro del mundo y de la vista inicial.
-- HUD superior del 20 % de la altura con herramientas, contador y pausa.
+- HUD superior del 20 % de la altura con herramientas, contador y pausa; el rectángulo de fondo usa opacidad `0.70` y los controles conservan su opacidad original.
 - Menú de pausa con Continuar, Guardar y Volver al menú; la simulación se detiene al pausar.
 - Selección persistente y exclusiva de alimento, mojarritas y surubí; volver a pulsar la misma herramienta la desactiva.
 - Colocación de alimento con clic dentro del área de juego y ciclo de caída, espera de 4 segundos y desaparición.
@@ -20,7 +20,9 @@
 - Al seleccionar un pez, la cámara sigue al pez a velocidad constante de `600 px/s`; seleccionar otro pez redirige el objetivo, y deseleccionar, matar o devorar al pez detiene el seguimiento sin mover la cámara de forma brusca.
 - En los bordes del mapa la cámara respeta sus límites, permitiendo que el pez seleccionado quede descentrado en la pantalla.
 - Elegir una herramienta limpia la selección de pez y detiene el seguimiento; los clics con herramienta se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
-- HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, aplica `tileScale = displayScale` y la comida cae hasta el fondo del mundo y los peces se limitan al mundo completo.
+- HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, aplica `tileScale = displayScale` y la comida cae hasta el fondo del mundo.
+- Los peces están restringidos a la zona nadable inferior: los `486 px` superiores del fondo (`22.5%` de `2160 px`) no son accesibles y la franja se deriva como proporción del world, por lo que conserva su relación al reescalar o cambiar la ventana.
+- Todo pez inicial, comprado o reubicado se clampea dentro de la zona nadable, y la muerte ascende hasta `y = 486` sin cruzar la franja restringida.
 - Inspector inferior derecho con el pez seleccionado como título (`Especie #id`), estado actual destacado e historial de las últimas cinco transiciones de `behaviorState`.
 - El inspector muestra la fase de vida alineada a la derecha en la fila del título con el formato `Larva: X/Y g`; las etiquetas se definen en `FISH_STAGE_LABELS`, los valores salen de `persistent.growthProgress` y `stats.growthThreshold`, se actualizan aunque no haya transiciones de estado y en `OLD` se lee `Viejo` sin progreso.
 - El texto `Estado actual` del inspector muestra `Hambriento` cuando `transient.isHungry` es `true`, aunque el pez esté buscando presas; si no tiene hambre, usa la etiqueta de `behaviorState`.
@@ -111,6 +113,9 @@ ecoveryTimer, contacto expira al vencer temporizador.
 - `npm run build` ejecutado correctamente tras integrar los sprites; los PNG se emiten en `dist/assets` (la larva de mojarrita queda embebida por tamaño menor al umbral de Vite).
 - Verificación de escala por resolución por script Node: 12/12 comprobaciones; `1920x1080` devuelve `1`, `3840x2160` devuelve `2`, ventanas no 16:9 usan el menor factor, dimensiones inválidas caen en `1`, tamaños muy chicos se limitan a `0.1`, y el pool de monedas actualiza escala, radio y posición inferior al cambiar el factor y al reutilizar instancias.
 - `npm run build` ejecutado correctamente tras la escala por resolución.
+- Verificación del fondo del menú y la opacidad del HUD: la imagen `PantallaPrincipal.png` se registra como textura, se reescala en cada `layout()` manteniendo su proporción y el fondo del HUD usa `HUD_BACKGROUND_ALPHA = 0.70` sin afectar botones ni texto.
+- Verificación de límites nadables por script Node: 8/8 comprobaciones; `y = 486`, `height = 1674`, proporción `22.5%`, spawn clampeado para escalas `0.7/1.0/1.3`, 400 frames sin cruzar `y = 486` en ROAM, SEEK_FOOD, EVADE, COMFORT y SURRENDER para las tres especies, y muerte finalizando en la superficie `486`.
+- `npm run build` ejecutado correctamente tras la restricción de la franja superior.
 
 ## Pendiente
 

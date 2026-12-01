@@ -3501,4 +3501,25 @@ Informar archivos creados y modificados, responsabilidad de cada archivo, decisi
 
 No realizar commit.
 
+## etapa 24 - solucionar problemas del fondo
+
 si el world es de 384x2160 y la imagen background es de 3840x2160 porque ahora la imagen se repite y al hacer cada vez mas pequeño la venta se repite mas veces, el word y el background deben tener el mismo tamaño, si la camara base es de 1920x1080 significa que dentro del world cabrian 4 camara, esa es la relacion de tamaños y aspectos que debe de mantener el juego, al agrandar o achicar la venta siemrpe debe de verse 1/4 del world, quiero que revices porque hay una forma simple de hacer esto, sin necesidad de corroborar tamaños y ajustar los manualmente
+
+## etapa 25 - fondo del menú y opacidad del HUD
+
+- [x] Registrar `PantallaPrincipal.png` en el manifiesto de assets con la clave `MENU_BACKGROUND`.
+- [x] Mostrar la imagen como fondo de `MenuScene`, cubriendo el viewport sin deformarse y recalculando su escala en cada `layout()`.
+- [x] Ajustar únicamente la opacidad del rectángulo de fondo del HUD a `0.70` mediante `HUD_BACKGROUND_ALPHA`.
+- [x] Actualizar `ARCHITECTURE.md`, `CURRENT_STATE.md` y `CHANGELOG.md`.
+
+No realizar commit.
+
+## etapa 26 - restricción de la franja superior del fondo
+
+- [x] Derivar los `486 px` restringidos como el `22.5%` de la altura del world/fondo (`486 / 2160`) para conservar la proporción al reescalar o cambiar la ventana.
+- [x] Centrar la zona nadable en `getFishArenaBounds()` (`y = 486`, `height = 1674`) y usarla como única fuente para IA, movement, layout y muerte.
+- [x] Clampear peces iniciales, comprados y reubicados dentro de la zona nadable, considerando el sprite completo.
+- [x] Finalizar la animación de muerte en la nueva superficie `y = 486`.
+- [x] Verificar límites por script Node (8/8) y ejecutar `npm run build` correctamente.
+
+No realizar commit.
