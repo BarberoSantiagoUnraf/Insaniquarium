@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FISH_INSPECTOR } from '../config/constants.js';
+import { FISH_INSPECTOR, scaleFont } from '../config/constants.js';
 import {
   formatDevouredStateText,
   formatFishTitle,
@@ -33,7 +33,7 @@ export default class FishInspectorPanel {
 
     const textStyle = {
       fontFamily: 'Arial, sans-serif',
-      fontSize: '14px',
+      fontSize: `${scaleFont(14)}px`,
       color: '#f5f5f5',
     };
 
@@ -160,9 +160,9 @@ export default class FishInspectorPanel {
     this.background.setSize(panelWidth, panelHeight);
     this.background.input?.hitArea?.setTo(0, 0, panelWidth, panelHeight);
 
-    const titleFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.12), 12, 18);
-    const bodyFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.085), 10, 14);
-    const historyFontSize = Phaser.Math.Clamp(Math.round(panelHeight * 0.075), 10, 13);
+    const titleFontSize = scaleFont(Phaser.Math.Clamp(Math.round(panelHeight * 0.12), 12, 18));
+    const bodyFontSize = scaleFont(Phaser.Math.Clamp(Math.round(panelHeight * 0.085), 10, 14));
+    const historyFontSize = scaleFont(Phaser.Math.Clamp(Math.round(panelHeight * 0.075), 10, 13));
     const growthFontSize = bodyFontSize;
     const titleY = padding;
     const currentY = titleY + titleFontSize + padding * 0.7;

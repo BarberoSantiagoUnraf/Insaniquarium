@@ -1,9 +1,13 @@
 import Phaser from 'phaser';
 import UiButton from './UiButton.js';
+import UnlockOverlay from './UnlockOverlay.js';
 import {
   ECONOMY,
+  formatCost,
   HUD_BACKGROUND_ALPHA,
   HUD_HEIGHT_RATIO,
+  HUD_STYLE,
+  scaleFont,
   TEXTURES,
   TOOL_KEYS,
 } from '../config/constants.js';
@@ -16,6 +20,7 @@ export default class GameHud {
     this.handlers = {
       onSelectTool: noop,
       onPause: noop,
+      onTryUnlock: noop,
       ...handlers,
     };
 
@@ -30,20 +35,30 @@ export default class GameHud {
       {
         tool: TOOL_KEYS.FOOD,
         texture: TEXTURES.FOOD,
-        label: 'Alimento',
+        label: formatCost(ECONOMY.COSTS[TOOL_KEYS.FOOD]),
+        contentLayout: 'stacked',
         name: 'select-food',
       },
       {
         tool: TOOL_KEYS.MOJARRITA,
         texture: TEXTURES.MOJARRITA,
-        label: 'Mojarritas',
+        label: formatCost(ECONOMY.COSTS[TOOL_KEYS.MOJARRITA]),
+        contentLayout: 'stacked',
         name: 'select-mojarrita',
       },
       {
         tool: TOOL_KEYS.SURUBI,
         texture: TEXTURES.SURUBI,
-        label: 'Surubí',
+        label: formatCost(ECONOMY.COSTS[TOOL_KEYS.SURUBI]),
+        contentLayout: 'stacked',
         name: 'select-surubi',
+      },
+      {
+        tool: TOOL_KEYS.DIENTUDO,
+        texture: TEXTURES.DIENTUDO,
+        label: formatCost(ECONOMY.COSTS[TOOL_KEYS.DIENTUDO]),
+        contentLayout: 'stacked',
+        name: 'select-dientudo',
       },
     ];
 
@@ -56,7 +71,17 @@ export default class GameHud {
       });
       button.setData('tool', tool);
       button.setScrollFactor(0);
+      button.setEnabled(false);
       return button;
+    });
+
+    this.unlockOverlays = new Map();
+    toolConfigs.forEach(({ tool }) => {
+      const overlay = new UnlockOverlay(scene, {
+        tool,
+        onPay: (unlockTool) => this.handlers.onTryUnlock(unlockTool),
+      });
+      this.unlockOverlays.set(tool, overlay);
     });
 
     this.pauseButton = new UiButton(scene, {
@@ -72,15 +97,38 @@ export default class GameHud {
     this.balanceText = scene.add
       .text(0, 0, `Monedas: ${(0).toFixed(ECONOMY.DECIMALS)}`, {
         fontFamily: 'Arial, sans-serif',
-        fontSize: '18px',
+        fontSize: `${scaleFont(18)}px`,
         color: '#ffd166',
         align: 'right',
       })
       .setOrigin(1, 0.5)
       .setScrollFactor(0);
 
-    this.container.add([...this.selectionButtons, this.pauseButton, this.balanceText]);
+    this.container.add([
+      ...this.selectionButtons,
+      ...[...this.unlockOverlays.values()].map((overlay) => overlay.container),
+      this.pauseButton,
+      this.balanceText,
+    ]);
     this.layout(scene.scale.width, scene.scale.height);
+  }
+
+  refreshUnlocks(unlockSystem) {
+    this.selectionButtons.forEach((button) => {
+      const tool = button.getData('tool');
+      const unlocked = unlockSystem?.isUnlocked?.(tool) === true;
+      button.setEnabled(unlocked);
+      if (!unlocked) button.setSelected(false);
+
+      const overlay = this.unlockOverlays.get(tool);
+      overlay?.updateState({
+        active: unlockSystem?.isActive?.(tool) === true,
+        unlocked,
+        paidStages: unlockSystem?.getPaidStages?.(tool) ?? 0,
+        totalStages: unlockSystem?.getStageCount?.(tool) ?? 0,
+        currentPrice: unlockSystem?.getCurrentPrice?.(tool),
+      });
+    });
   }
 
   setActiveTool(tool) {
@@ -103,21 +151,22 @@ export default class GameHud {
     this.background.setSize(width, this.hudHeight);
 
     const padding = Math.max(8, Math.round(width * 0.014));
-    const gap = Math.max(8, Math.round(width * 0.01));
+    const buttonSize = HUD_STYLE.TOOL_BUTTON_SIZE;
+    const gap = Math.max(HUD_STYLE.TOOL_BUTTON_GAP, 10);
     const pauseWidth = Phaser.Math.Clamp(width * 0.07, 44, 84);
     const pauseHeight = Phaser.Math.Clamp(this.hudHeight * 0.45, 30, 54);
-    const balanceWidth = Phaser.Math.Clamp(width * 0.13, 100, 170);
-    const availableWidth = width - pauseWidth - balanceWidth - padding * 4 - gap * 2;
-    const buttonWidth = Math.max(52, availableWidth / 3);
-    const buttonHeight = Phaser.Math.Clamp(this.hudHeight * 0.58, 38, 84);
-    const selectionFontSize = Phaser.Math.Clamp(Math.round(buttonHeight * 0.28), 11, 20);
-    const pauseFontSize = Phaser.Math.Clamp(Math.round(pauseHeight * 0.3), 10, 14);
-    const balanceFontSize = Phaser.Math.Clamp(Math.round(this.hudHeight * 0.22), 12, 20);
+    const balanceWidth = Phaser.Math.Clamp(width * 0.17, 140, 220);
+    const selectionFontSize = scaleFont(20);
+    const pauseFontSize = scaleFont(14);
+    const balanceFontSize = scaleFont(20);
 
     this.selectionButtons.forEach((button, index) => {
-      button
-        .resize(buttonWidth, buttonHeight, selectionFontSize)
-        .setPosition(padding + buttonWidth / 2 + index * (buttonWidth + gap), this.hudHeight / 2);
+      const x = padding + buttonSize / 2 + index * (buttonSize + gap);
+      const y = this.hudHeight / 2;
+      button.resize(buttonSize, buttonSize, selectionFontSize).setPosition(x, y);
+      const tool = button.getData('tool');
+      const overlay = this.unlockOverlays?.get(tool);
+      overlay?.resize(x - buttonSize / 2, y - buttonSize / 2, buttonSize);
     });
 
     this.pauseButton
@@ -128,6 +177,12 @@ export default class GameHud {
       .setFontSize(balanceFontSize)
       .setWordWrapWidth(balanceWidth)
       .setPosition(width - padding - pauseWidth - 12, this.hudHeight / 2);
+  }
+
+  getToolPosition(tool) {
+    const button = this.selectionButtons.find((entry) => entry.getData('tool') === tool);
+    if (!button) return { x: 0, y: 0 };
+    return { x: button.x, y: button.y };
   }
 
   destroy() {

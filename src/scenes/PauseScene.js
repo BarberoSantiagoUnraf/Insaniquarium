@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import UiButton from '../ui/UiButton.js';
-import { SCENE_KEYS } from '../config/constants.js';
+import { SCENE_KEYS, scaleFont } from '../config/constants.js';
 import { saveGame } from '../services/saveService.js';
 
 export default class PauseScene extends Phaser.Scene {
@@ -19,7 +19,7 @@ export default class PauseScene extends Phaser.Scene {
 
     this.title = this.add.text(0, 0, 'Pausa', {
       fontFamily: 'Arial, sans-serif',
-      fontSize: '32px',
+      fontSize: `${scaleFont(32)}px`,
       color: '#f2f7f9',
     }).setOrigin(0.5);
 
@@ -33,7 +33,11 @@ export default class PauseScene extends Phaser.Scene {
       label: 'Guardar',
       name: 'save',
       onClick: () => {
-        void saveGame({ scene: SCENE_KEYS.GAME });
+        const gameScene = this.scene.get(SCENE_KEYS.GAME);
+        void saveGame({
+          scene: SCENE_KEYS.GAME,
+          unlocks: gameScene?.unlockSystem?.serialize?.(),
+        });
       },
     });
 
@@ -64,9 +68,10 @@ export default class PauseScene extends Phaser.Scene {
     this.overlay.setSize(width, height);
     this.panel.setSize(panelWidth, panelHeight).setPosition(centerX, centerY);
     this.title.setPosition(centerX, centerY - panelHeight / 2 + 54);
-    this.resumeButton.resize(buttonWidth, buttonHeight, 18).setPosition(centerX, centerY - gap);
-    this.saveButton.resize(buttonWidth, buttonHeight, 18).setPosition(centerX, centerY);
-    this.menuButton.resize(buttonWidth, buttonHeight, 18).setPosition(centerX, centerY + gap);
+    const buttonFontSize = scaleFont(18);
+    this.resumeButton.resize(buttonWidth, buttonHeight, buttonFontSize).setPosition(centerX, centerY - gap);
+    this.saveButton.resize(buttonWidth, buttonHeight, buttonFontSize).setPosition(centerX, centerY);
+    this.menuButton.resize(buttonWidth, buttonHeight, buttonFontSize).setPosition(centerX, centerY + gap);
   }
 
   resumeGame() {

@@ -10,13 +10,16 @@
 
 - `src/scenes/BootScene.js`: precarga los sprites reales, el fondo del juego y el fondo del menú, genera las texturas provisionales restantes y arranca `MenuScene`.
 - `src/scenes/MenuScene.js`: pantalla inicial con fondo real, botones Jugar y Salir y layout adaptable al viewport.
-- `src/scenes/GameScene.js`: escenario, herramientas, entidades y ciclo de alimento.
+- `src/scenes/GameScene.js`: escenario, herramientas, entidades, desbloqueos de tienda y ciclo de alimento.
 - `src/scenes/PauseScene.js`: menú de pausa superpuesto.
-- `src/ui/GameHud.js`: HUD superior, selección de herramientas y contador.
-- `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo y seleccionado.
+- `src/ui/GameHud.js`: HUD superior, selección de herramientas, contador y overlays de desbloqueo.
+- `src/ui/UiButton.js`: botón reutilizable con estados normal, hover, activo, seleccionado y deshabilitado, con layout horizontal o apilado.
+- `src/ui/UnlockOverlay.js`: overlay de bloqueo por botón de tienda con progreso por tercios y estado activo/inactivo.
+- `src/ui/UnlockPopup.js`: popup no pausante de felicitación por desbloqueo que bloquea clicks al mundo.
 - `src/ui/FishInspectorPanel.js`: panel inferior derecho con pez seleccionado, estado actual, fase de vida con progreso e historial de cambios.
 - `src/ui/fishInspectorText.js`: formato del título, etiquetas legibles de estados y fases de vida sin depender de Phaser.
 - `src/systems/Wallet.js`: saldo con dos decimales, validación de costo, depósitos y notificaciones.
+- `src/systems/UnlockSystem.js`: secuencia de desbloqueos, pagos por etapas, activación del siguiente botón y serialización del estado.
 - `src/systems/CoinSystem.js`: ciclo de monedas, caída, descanso, recolección y acreditación al llegar al contador.
 - `src/systems/CoinPool.js`: reutilización de instancias de moneda por tipo.
 - `src/systems/CoinDropSystem.js`: temporizadores individuales de soltado y emisión según especie/etapa.
@@ -26,7 +29,7 @@
 - `src/services/saveService.js`: punto de extensión para guardado.
 - `src/config/gameConfig.js`: resolución de la ventana y modo de escalado de Phaser.
 - `src/config/assetUrls.js`: manifiesto de imports de Vite con las imágenes reales (fondo del juego, fondo del menú y sprites por especie/etapa).
-- `src/config/constants.js`: constantes de escenas, texturas por especie/etapa, resolución de referencia, herramientas, economía, mundo, cámara, HUD y reglas de peces.
+- `src/config/constants.js`: constantes de escenas, texturas por especie/etapa, resolución de referencia, herramientas, economía, mundo, cámara, HUD y reglas de peces; también centraliza `scaleFont()`, `formatCost()` y `HUD_STYLE`.
 - `src/config/fishConfig.js`: configuración por especie, escala individual, pesos base, rango de multiplicador del requisito de crecimiento y fórmulas centralizadas de parámetros derivados.
 - `src/entities/fishData.js`: datos persistentes, temporales y referencias de cada pez.
 - `src/entities/foodData.js`: datos del alimento base con escala individual y peso efectivo derivado.
@@ -46,6 +49,14 @@
 - Los sprites de fondo, mojarrita y surubí son imágenes reales importadas con Vite desde `assets/`; el dientudo, el alimento, las monedas y la pausa siguen siendo texturas provisionales generadas en `BootScene`, reemplazables sin tocar las escenas.
 - `PantallaPrincipal.png` se carga como `MENU_BACKGROUND` desde el manifiesto de assets y `MenuScene.layoutBackground()` la escala con `cover` en cada `layout()`, manteniendo su proporción y cubriendo el viewport.
 - `HUD_BACKGROUND_ALPHA = 0.70` controla únicamente la opacidad del rectángulo de fondo del HUD; botones, iconos y texto conservan su opacidad original.
+- `UI_FONT_SCALE = 1.2` y `scaleFont()` centralizan el aumento del 20 % de tipografía en HUD, menú, pausa e inspector.
+- `formatCost()` muestra costos con prefijo `$` y decimales solo cuando son necesarios (`$0.02`, `$2`, `$10`).
+- Los botones de compra del HUD usan `HUD_STYLE.TOOL_BUTTON_SIZE = 120` y `HUD_STYLE.TOOL_BUTTON_GAP = 10`, con icono y costo apilados; el botón de pausa conserva su layout horizontal.
+- `SHOP_UNLOCKS` centraliza la progresión de tienda: secuencia `FOOD -> MOJARRITA -> SURUBI -> DIENTUDO`, 3 pagos por botón, textos de popup y estilo del overlay. Todos los botones inician bloqueados; solo el overlay activo acepta pagos con `Wallet`.
+- `UnlockOverlay` se superpone al botón real, lo tapa con fondo HUD sólido, muestra placeholder procedural `?` y precio/`-----`; el progreso verde al 50% crece por tercios desde abajo. Al completar el 3er pago se destruye el overlay, se habilita el botón y se muestra `UnlockPopup`.
+- `UnlockPopup` no pausa `GameScene`; bloquea clicks con un overlay interactivo y se cierra con `Continuar`.
+- `UnlockSystem.serialize()` expone el estado de desbloqueos para futuro guardado; `saveService` sigue siendo stub pero recibe el payload.
+- `UiButton` soporta `contentLayout: 'stacked'` y estado deshabilitado sin alterar el uso horizontal existente.
 - `UiButton.resize()` devuelve `this` para permitir encadenar `.setPosition()`.
 - El `hitArea` de `UiButton` usa `(0, 0, width, height)` porque Phaser ya suma el `displayOrigin` del Container.
 - La selección de herramientas es exclusiva y se alterna al volver a pulsar el mismo botón.

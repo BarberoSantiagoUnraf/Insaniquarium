@@ -27,6 +27,13 @@ export const REFERENCE_RESOLUTION = Object.freeze({
   HEIGHT: 1080,
 });
 
+export const UI_FONT_SCALE = 1.2;
+
+export function scaleFont(size) {
+  const value = Number.isFinite(size) ? size : 0;
+  return Math.ceil(value * UI_FONT_SCALE);
+}
+
 export const CAMERA_CONTROL = Object.freeze({
   FOLLOW_SPEED: 600,
   DRAG_THRESHOLD: 6,
@@ -46,6 +53,7 @@ export const TEXTURES = Object.freeze({
   SURUBI_JUVENILE: 'fish-surubi-juvenile',
   SURUBI_OLD: 'fish-surubi-old',
   PAUSE: 'placeholder-pause',
+  LOCK_QUESTION: 'placeholder-lock-question',
   COIN_005: 'placeholder-coin-005',
   COIN_010: 'placeholder-coin-010',
   COIN_025: 'placeholder-coin-025',
@@ -63,6 +71,7 @@ export const TOOL_KEYS = Object.freeze({
   FOOD: 'food',
   MOJARRITA: 'mojarrita',
   SURUBI: 'surubi',
+  DIENTUDO: 'dientudo',
 });
 
 export const SPECIES = Object.freeze({
@@ -146,6 +155,7 @@ export const FISH_RULES = Object.freeze({
 export const FISH_BY_TOOL = Object.freeze({
   [TOOL_KEYS.MOJARRITA]: SPECIES.MOJARRITA,
   [TOOL_KEYS.SURUBI]: SPECIES.SURUBI,
+  [TOOL_KEYS.DIENTUDO]: SPECIES.DIENTUDO,
 });
 
 // valores fijos de la tienda
@@ -156,8 +166,14 @@ export const ECONOMY = Object.freeze({
     [TOOL_KEYS.FOOD]: 0.02,
     [TOOL_KEYS.MOJARRITA]: 2,
     [TOOL_KEYS.SURUBI]: 10,
+    [TOOL_KEYS.DIENTUDO]: 15,
   }),
 });
+
+export function formatCost(value) {
+  const amount = Number.isFinite(value) ? value : 0;
+  return `$${Number(amount.toFixed(ECONOMY.DECIMALS))}`;
+}
 
 export const FOOD_RULES = Object.freeze({
   RADIUS: 9,
@@ -190,4 +206,47 @@ export const FISH_INSPECTOR = Object.freeze({
 });
 
 export const HUD_HEIGHT_RATIO = 0.2;
+
+export const HUD_STYLE = Object.freeze({
+  TOOL_BUTTON_SIZE: 120,
+  TOOL_BUTTON_GAP: 10,
+});
+
 export const HUD_BACKGROUND_ALPHA = 0.7;
+
+export const SHOP_UNLOCKS = Object.freeze({
+  SEQUENCE: Object.freeze([
+    TOOL_KEYS.FOOD,
+    TOOL_KEYS.MOJARRITA,
+    TOOL_KEYS.SURUBI,
+    TOOL_KEYS.DIENTUDO,
+  ]),
+  STAGES: Object.freeze({
+    [TOOL_KEYS.FOOD]: Object.freeze([0.05, 0.1, 0.1]),
+    [TOOL_KEYS.MOJARRITA]: Object.freeze([0.1, 0.1, 0.25]),
+    [TOOL_KEYS.SURUBI]: Object.freeze([1, 2.5, 4]),
+    [TOOL_KEYS.DIENTUDO]: Object.freeze([2.5, 5, 8]),
+  }),
+  INACTIVE_TEXT: '-----',
+  PROGRESS_COLOR: 0x4caf50,
+  PROGRESS_ALPHA: 0.5,
+  INACTIVE_OVERLAY_ALPHA: 0.82,
+  POPUPS: Object.freeze({
+    [TOOL_KEYS.FOOD]: Object.freeze({
+      title: '¡Felicidades! Has desbloqueado Alimento',
+      description: 'Permite colocar alimento para los peces del estanque.',
+    }),
+    [TOOL_KEYS.MOJARRITA]: Object.freeze({
+      title: '¡Felicidades! Has desbloqueado Mojarrita',
+      description: 'Come alimento base en todas sus etapas.',
+    }),
+    [TOOL_KEYS.SURUBI]: Object.freeze({
+      title: '¡Felicidades! Has desbloqueado Surubí',
+      description: 'En etapa larva come alimento base; luego caza peces pequeños según su etapa.',
+    }),
+    [TOOL_KEYS.DIENTUDO]: Object.freeze({
+      title: '¡Felicidades! Has desbloqueado Dientudo',
+      description: 'Come alimento base y peces pequeños según su etapa.',
+    }),
+  }),
+});

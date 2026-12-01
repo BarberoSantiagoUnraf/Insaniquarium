@@ -1,5 +1,19 @@
 ﻿# Changelog
 
+## 2026-12-01 - Progresión por desbloqueos de tienda
+- Los cuatro botones de tienda (`Alimento`, `Mojarrita`, `Surubí`, `Dientudo`) inician bloqueados por overlays sólidos con placeholder `?` y texto `-----`; solo el overlay activo en secuencia acepta pagos con la billetera.
+- Cada botón tiene 3 pagos configurados en `SHOP_UNLOCKS` (Alimento 0.05/0.10/0.10, Mojarrita 0.10/0.10/0.25, Surubí 1/2.5/4, Dientudo 2.5/5/8); el progreso verde al 50% avanza por tercios desde abajo y el precio se actualiza tras cada pago.
+- Al tercer pago se destruye el overlay, se habilita el botón subyacente sin auto-seleccionarlo, se activa el siguiente bloqueo y aparece un popup no pausante con felicitación, descripción y `Continuar`.
+- Se agregó Dientudo como herramienta de compra (`$15`) y se expone el estado serializable de desbloqueos en el payload de guardado, aunque la persistencia real sigue pendiente.
+- Verificación: script Node ad-hoc y `npm.cmd run build` OK. Sin commit ni push.
+
+## 2026-12-01 - HUD cuadrado y tipografía escalada
+- Los botones de compra del HUD son fijos de `120x120 px`, están justificados a la izquierda con separación `10 px` y muestran el icono sobre el costo mediante `contentLayout: 'stacked'` de `UiButton`.
+- `formatCost()` centraliza costos con prefijo `$` y decimales solo cuando son necesarios (`$0.02`, `$2`, `$10`); el botón de pausa conserva su forma y disposición horizontal.
+- `UI_FONT_SCALE = 1.2` y `scaleFont()` aumentan 20 % la tipografía de HUD, menú, pausa e inspector.
+- Documentación: `ARCHITECTURE.md` y `CURRENT_STATE.md` registran el nuevo layout, el formato de costos y la escala tipográfica.
+- Verificación: script Node ad-hoc y `npm.cmd run build` OK. Sin commit ni push.
+
 ## 2026-12-01 - Zona nadable restringida
 - `WORLD.TOP_RESTRICTED_RATIO` deriva los `486 px` superiores desde una altura de fondo de `2160 px` (`22.5%`) y `getFishArenaBounds()` expone la zona nadable restante (`y = 486`, `height = 1674`).
 - `GameScene.getArenaBounds()` usa ese helper como única fuente para IA, movement y muerte; la cámara mantiene los límites completos del world.

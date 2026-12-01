@@ -44,6 +44,15 @@ export default class BootScene extends Phaser.Scene {
     graphics.fillRect(20, 14, 8, 36);
     graphics.fillRect(36, 14, 8, 36);
     graphics.generateTexture(TEXTURES.PAUSE, 64, 64);
+    graphics.clear();
+
+    graphics.fillStyle(0xffffff, 0.95);
+    graphics.fillRoundedRect(18, 8, 28, 18, 9);
+    graphics.fillRect(30, 24, 4, 12);
+    graphics.fillCircle(32, 46, 3);
+    graphics.lineStyle(3, 0xffffff, 0.95);
+    graphics.strokeCircle(32, 28, 22);
+    graphics.generateTexture(TEXTURES.LOCK_QUESTION, 64, 64);
     graphics.destroy();
 
     this.scene.start(SCENE_KEYS.MENU);

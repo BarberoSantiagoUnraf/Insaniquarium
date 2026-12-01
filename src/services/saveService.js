@@ -6,7 +6,7 @@ export function configureSaveHandler(handler) {
 
 export async function saveGame(state = {}) {
   if (!saveHandler) {
-    return { saved: false, reason: 'not-configured' };
+    return { saved: false, reason: 'not-configured', state };
   }
 
   return saveHandler(state);

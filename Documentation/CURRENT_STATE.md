@@ -6,6 +6,9 @@
 - Pantalla inicial con fondo real (`PantallaPrincipal.png`), escalado para cubrir el viewport sin deformarse, y botones Jugar y Salir.
 - Pantalla de juego con fondo real (`background.png`) que cubre el mundo y un surubí inicial en el centro del mundo y de la vista inicial.
 - HUD superior del 20 % de la altura con herramientas, contador y pausa; el rectángulo de fondo usa opacidad `0.70` y los controles conservan su opacidad original.
+- Los botones de compra del HUD son cuadrados de `120x120 px`, están alineados a la izquierda con separación fija de `10 px` y muestran el icono sobre el costo (`$0.02`, `$2`, `$10`, `$15`).
+- La tipografía de HUD, menú, pausa e inspector se escala 20 % mediante `scaleFont()`; el botón de pausa conserva su forma y layout horizontal.
+- Progresión de tienda por desbloqueos: los cuatro botones inician bloqueados por un overlay sólido con `?` y precio/`-----`; solo el botón activo en secuencia acepta pagos. Cada botón tiene 3 pagos (Alimento 0.05/0.10/0.10, Mojarrita 0.10/0.10/0.25, Surubí 1/2.5/4, Dientudo 2.5/5/8), el relleno verde avanza por tercios, al tercer pago se habilita el botón y aparece un popup no pausante con descripción y `Continuar`.
 - Menú de pausa con Continuar, Guardar y Volver al menú; la simulación se detiene al pausar.
 - Selección persistente y exclusiva de alimento, mojarritas y surubí; volver a pulsar la misma herramienta la desactiva.
 - Colocación de alimento con clic dentro del área de juego y ciclo de caída, espera de 4 segundos y desaparición.
@@ -65,7 +68,7 @@ ull y valores provisionales identificados.
 - Billetera inicial de 100 monedas con costos fijos: alimento 2, mojarrita 5 y surubí 20.
 - Contador de monedas actualizado en el HUD después de cada compra.
 - Saldo nunca negativo: una compra sin fondos no se ejecuta.
-- Servicio de guardado preparado con handler configurable.
+- Servicio de guardado preparado con handler configurable; el payload incluye el estado serializable de desbloqueos aunque no haya persistencia real todavía.
 - Saldo y costos redondeados internamente a dos decimales; el contador del HUD siempre muestra dos decimales.
 - Cuatro tipos de moneda provisionales con círculos de colores distintos: `0.05`, `0.10`, `0.25` y `0.50`; el catálogo `COIN_TYPES` permite agregar tipos con una sola entrada.
 - Las monedas aparecen en la posición del pez, caen lentamente, descansan 4 segundos en el fondo y desaparecen sin acreditar si no se recolectan.
@@ -76,6 +79,8 @@ ull y valores provisionales identificados.
 
 ## Verificación
 
+- Verificación de Etapa 27 por script Node: costos formateados (`$0.02`, `$2`, `$10`), botones de compra `120x120` con separación `10`, layout apilado en los tres botones y tipografía escalada en HUD, menú, pausa e inspector.
+- Verificación de Etapa 28 por script Node: secuencia y precios de desbloqueo, pagos con saldo suficiente/insuficiente, activación secuencial, fill por tercios, desbloqueo al tercer pago, DIENTUDO en tool/costo/mapping y textos de popup.
 - 
 pm run build ejecutado correctamente.
 - Verificación por script Node: detección de presa/alimento en cono frontal, pérdida de contacto conserva última posición y 
@@ -120,7 +125,7 @@ ecoveryTimer, contacto expira al vencer temporizador.
 ## Pendiente
 
 - Sustituir las texturas provisionales restantes (dientudo, alimento, monedas y pausa) por arte definitivo.
-- Implementar guardado real cuando exista el formato de partida.
+- Implementar guardado real cuando exista el formato de partida y restaurar el estado de desbloqueos de tienda.
 - Definir los valores definitivos de los parámetros de peces que hoy son provisionales o 
 ull.
 - Definir la regla de instinto a evasión, conectar escondites/sombras reales y decidir la recuperación parcial de hambre; esos parámetros siguen en `null`. Los pesos de alimento y de todas las etapas ya están configurados y pendientes de ajuste visual/balance.

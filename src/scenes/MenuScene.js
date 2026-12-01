@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import UiButton from '../ui/UiButton.js';
-import { SCENE_KEYS, TEXTURES } from '../config/constants.js';
+import { SCENE_KEYS, scaleFont, TEXTURES } from '../config/constants.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -14,13 +14,13 @@ export default class MenuScene extends Phaser.Scene {
 
     this.title = this.add.text(0, 0, 'Insaniquarium', {
       fontFamily: 'Arial, sans-serif',
-      fontSize: '48px',
+      fontSize: `${scaleFont(48)}px`,
       color: '#f2f7f9',
     }).setOrigin(0.5);
 
     this.subtitle = this.add.text(0, 0, 'Cuidá tu pequeño ecosistema', {
       fontFamily: 'Arial, sans-serif',
-      fontSize: '18px',
+      fontSize: `${scaleFont(18)}px`,
       color: '#9ec7d8',
     }).setOrigin(0.5);
 
@@ -41,7 +41,7 @@ export default class MenuScene extends Phaser.Scene {
 
     this.exitMessage = this.add.text(0, 0, 'No se pudo cerrar la pestaña. Cerrala manualmente.', {
       fontFamily: 'Arial, sans-serif',
-      fontSize: '16px',
+      fontSize: `${scaleFont(16)}px`,
       color: '#f2c14e',
       align: 'center',
     }).setOrigin(0.5).setVisible(false);
@@ -58,8 +58,8 @@ export default class MenuScene extends Phaser.Scene {
     const centerX = width / 2;
     const buttonWidth = Phaser.Math.Clamp(width * 0.28, 200, 340);
     const buttonHeight = Phaser.Math.Clamp(height * 0.09, 52, 74);
-    const titleSize = Phaser.Math.Clamp(Math.round(width * 0.055), 30, 64);
-    const buttonFontSize = Phaser.Math.Clamp(Math.round(buttonHeight * 0.35), 16, 24);
+    const titleSize = scaleFont(Phaser.Math.Clamp(Math.round(width * 0.055), 30, 64));
+    const buttonFontSize = scaleFont(Phaser.Math.Clamp(Math.round(buttonHeight * 0.35), 16, 24));
 
     this.title.setFontSize(titleSize).setPosition(centerX, height * 0.28);
     this.subtitle.setPosition(centerX, height * 0.38);

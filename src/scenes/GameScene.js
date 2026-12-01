@@ -3,7 +3,9 @@ import FishAIController from '../ai/FishAIController.js';
 import VisionSystem from '../ai/VisionSystem.js';
 import GameHud from '../ui/GameHud.js';
 import FishInspectorPanel from '../ui/FishInspectorPanel.js';
+import UnlockPopup from '../ui/UnlockPopup.js';
 import Wallet from '../systems/Wallet.js';
+import UnlockSystem from '../systems/UnlockSystem.js';
 import EntityManager from '../entities/EntityManager.js';
 import MovementController from '../systems/MovementController.js';
 import CameraController from '../systems/CameraController.js';
@@ -24,6 +26,7 @@ import {
   HUD_HEIGHT_RATIO,
   LIFE_STATES,
   SCENE_KEYS,
+  SHOP_UNLOCKS,
   SPECIES,
   TEXTURES,
   TOOL_KEYS,
@@ -56,6 +59,8 @@ export default class GameScene extends Phaser.Scene {
     this.visionSystem = new VisionSystem();
     this.hungerSystem = new HungerSystem();
     this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
+    this.unlockSystem = new UnlockSystem(SHOP_UNLOCKS);
+    this.unlockPopup = new UnlockPopup(this);
     this.coinSystem = new CoinSystem(this, {
       onCollected: (value) => this.wallet.deposit(value),
       displayScale: this.displayScale,
@@ -110,8 +115,10 @@ export default class GameScene extends Phaser.Scene {
     this.hud = new GameHud(this, {
       onSelectTool: (tool) => this.selectTool(tool),
       onPause: () => this.openPauseMenu(),
+      onTryUnlock: (tool) => this.tryUnlockTool(tool),
     });
     this.unsubscribeWallet = this.wallet.subscribe((balance) => this.hud.setBalance(balance));
+    this.hud.refreshUnlocks(this.unlockSystem);
     this.fishInspector = new FishInspectorPanel(this);
 
     this.arenaZone = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setInteractive().setScrollFactor(0);
@@ -169,7 +176,9 @@ export default class GameScene extends Phaser.Scene {
     this.coinSystem?.setDisplayScale(this.displayScale);
 
     this.hud.layout(viewWidth, viewHeight);
+    this.hud.refreshUnlocks(this.unlockSystem);
     this.fishInspector?.layout(viewWidth, viewHeight, hudHeight);
+    this.unlockPopup?.layout(viewWidth, viewHeight);
   }
 
   getArenaBounds() {
@@ -217,12 +226,30 @@ export default class GameScene extends Phaser.Scene {
   }
 
   selectTool(tool) {
+    if (!this.unlockSystem?.isUnlocked(tool)) return;
     this.activeTool = this.activeTool === tool ? null : tool;
     if (this.activeTool) {
       this.selectFish(null);
     }
     this.hud.setActiveTool(this.activeTool);
     this.setAllFishSelectionInteractive();
+  }
+
+  tryUnlockTool(tool) {
+    if (!this.unlockSystem) return;
+    const result = this.unlockSystem.attemptPayment(tool, this.wallet);
+    if (result.status === 'blocked') return;
+
+    this.hud.refreshUnlocks(this.unlockSystem);
+    if (result.status === 'completed') {
+      if (this.activeTool && !this.unlockSystem.isUnlocked(this.activeTool)) {
+        this.activeTool = null;
+        this.hud.setActiveTool(null);
+        this.setAllFishSelectionInteractive();
+      }
+      const popup = SHOP_UNLOCKS.POPUPS[tool];
+      this.unlockPopup?.show(popup);
+    }
   }
 
   setAllFishSelectionInteractive() {
@@ -283,6 +310,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   handleArenaPointerDown(pointer) {
+    if (this.unlockPopup?.visible) return;
     if (!this.activeTool && this.selectedFishId === null) {
       this.cameraController.beginDrag(pointer);
       return;
@@ -512,5 +540,6 @@ export default class GameScene extends Phaser.Scene {
     this.entities.clear();
     this.hud.destroy();
     this.fishInspector?.destroy();
+    this.unlockPopup?.destroy();
   }
 }

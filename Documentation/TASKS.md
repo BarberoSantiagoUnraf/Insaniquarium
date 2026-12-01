@@ -3523,3 +3523,25 @@ No realizar commit.
 - [x] Verificar límites por script Node (8/8) y ejecutar `npm run build` correctamente.
 
 No realizar commit.
+
+## etapa 27 - botones de compra cuadrados y tipografía ampliada
+
+- [x] Hacer cuadrados los tres botones de compra del HUD con tamaño fijo `120x120 px` y separación mínima fija de `10 px`, justificados a la izquierda.
+- [x] Mostrar el icono del recurso sobre el costo en cada botón de compra, conservando el botón de pausa en layout horizontal.
+- [x] Centralizar el formato de costos con prefijo `$` y decimales solo cuando sean necesarios (`$0.02`, `$2`, `$10`).
+- [x] Aumentar 20 % la tipografía de HUD, menú, pausa e inspector mediante `scaleFont()`.
+- [x] Verificar costos, tamaños, layout apilado y tipografías por script Node, y ejecutar `npm.cmd run build` correctamente.
+
+No realizar commit.
+
+## etapa 28 - progresión por desbloqueos de tienda
+
+- [x] Agregar botón de compra `Dientudo` con costo `$15`, manteniendo el botón de pausa sin cambios.
+- [x] Crear overlays de bloqueo superpuestos a los cuatro botones de tienda: fondo sólido HUD, placeholder procedural `?`, precio activo o `-----`, sin mostrar el icono real del botón subyacente.
+- [x] Implementar secuencia de desbloqueo `FOOD -> MOJARRITA -> SURUBI -> DIENTUDO`; solo el overlay activo acepta pagos con Wallet, los demás permanecen visibles e inactivos.
+- [x] Registrar 3 pagos por botón (Alimento 0.05/0.10/0.10, Mojarrita 0.10/0.10/0.25, Surubí 1/2.5/4, Dientudo 2.5/5/8) con relleno verde al 50% por tercios desde abajo.
+- [x] Al completar el tercer pago: destruir overlay, habilitar botón subyacente sin auto-selección, activar el siguiente overlay y mostrar popup no pausante con felicitación, descripción y `Continuar`.
+- [x] Exponer estado serializable de desbloqueos en el guardado preparado, sin implementar persistencia real.
+- [x] Verificar secuencia, pagos, fill, textos y DIENTUDO por script Node, y ejecutar `npm.cmd run build` correctamente.
+
+No realizar commit.
