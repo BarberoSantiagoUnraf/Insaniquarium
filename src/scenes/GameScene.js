@@ -44,16 +44,18 @@ export default class GameScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor('#0e6f9e');
     this.setupUiCamera();
-    this.displayScale = getResolutionScale(this.scale.width, this.scale.height);
+    // Los objetos del mundo no se reescalan a mano: el zoom de la cámara escala todo de forma uniforme.
+    this.displayScale = 1;
+    this.uiScale = getResolutionScale(this.scale.width, this.scale.height);
     this.cameraController = new CameraController(this.cameras.main, {
       viewportWidth: this.scale.width,
       viewportHeight: this.scale.height,
     });
 
     this.background = this.add
-      .tileSprite(0, 0, WORLD.WIDTH, WORLD.HEIGHT, TEXTURES.BACKGROUND)
+      .image(0, 0, TEXTURES.BACKGROUND)
       .setOrigin(0, 0)
-      .setTileScale(this.displayScale)
+      .setDisplaySize(WORLD.WIDTH, WORLD.HEIGHT)
       .setDepth(0);
     this.entities = new EntityManager();
     this.movementController = new MovementController();
@@ -152,6 +154,9 @@ export default class GameScene extends Phaser.Scene {
     this.uiBuildDepth = 0;
     this.uiCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.uiCamera.setName('ui');
+    // La cámara de UI escala con la ventana desde la esquina superior izquierda: el HUD se diseña
+    // en el espacio virtual (ancho / uiScale) y ocupa siempre la misma proporción de la pantalla.
+    this.uiCamera.setOrigin(0, 0);
     this.handleObjectAdded = (object) => {
       if (this.uiBuildDepth > 0) {
         this.cameras.main.ignore(object);
@@ -191,18 +196,17 @@ export default class GameScene extends Phaser.Scene {
   layout(width = this.scale.width, height = this.scale.height) {
     const viewWidth = Math.max(1, Math.round(width));
     const viewHeight = Math.max(1, Math.round(height));
-    this.displayScale = getResolutionScale(viewWidth, viewHeight);
+    this.uiScale = getResolutionScale(viewWidth, viewHeight);
+    const uiWidth = viewWidth / this.uiScale;
+    const uiHeight = viewHeight / this.uiScale;
     this.cameraController?.resize(viewWidth, viewHeight);
     this.uiCamera?.setSize(viewWidth, viewHeight);
+    this.uiCamera?.setZoom(this.uiScale);
 
     const hudHeight = Math.round(viewHeight * HUD_HEIGHT_RATIO);
     const arenaHeight = Math.max(1, viewHeight - hudHeight);
     const arenaBounds = this.getArenaBounds();
 
-    this.background
-      .setPosition(0, 0)
-      .setSize(Math.max(WORLD.WIDTH, viewWidth), Math.max(WORLD.HEIGHT, viewHeight))
-      .setTileScale(this.displayScale);
     this.arenaScreenRect = { y: hudHeight, width: viewWidth, height: arenaHeight };
     this.syncArenaZone(true);
 
@@ -227,10 +231,10 @@ export default class GameScene extends Phaser.Scene {
     });
     this.coinSystem?.setDisplayScale(this.displayScale);
 
-    this.hud.layout(viewWidth, viewHeight);
+    this.hud.layout(uiWidth, uiHeight);
     this.hud.refreshUnlocks(this.unlockSystem);
-    this.fishInspector?.layout(viewWidth, viewHeight, hudHeight);
-    this.unlockPopup?.layout(viewWidth, viewHeight);
+    this.fishInspector?.layout(uiWidth, uiHeight, Math.round(uiHeight * HUD_HEIGHT_RATIO));
+    this.unlockPopup?.layout(uiWidth, uiHeight);
   }
 
   getArenaBounds() {
@@ -253,7 +257,8 @@ export default class GameScene extends Phaser.Scene {
     this.cameraController.update(delta);
     this.syncArenaZone();
     this.coinDropSystem.update(delta, this.entities.fishes);
-    this.coinSystem.update(delta, this.cameras.main, this.hud.getBalancePosition());
+    const balance = this.hud.getBalancePosition();
+    this.coinSystem.update(delta, this.cameras.main, { x: balance.x * this.uiScale, y: balance.y * this.uiScale });
 
     for (let index = this.foods.length - 1; index >= 0; index -= 1) {
       const food = this.foods[index];

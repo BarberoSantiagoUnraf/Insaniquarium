@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import UiButton from '../ui/UiButton.js';
-import { SCENE_KEYS, scaleFont } from '../config/constants.js';
+import { SCENE_KEYS, getUiViewport, scaleFont } from '../config/constants.js';
 import { saveGame } from '../services/saveService.js';
 
 export default class PauseScene extends Phaser.Scene {
@@ -50,10 +50,19 @@ export default class PauseScene extends Phaser.Scene {
       onClick: () => this.returnToMenu(),
     });
 
-    this.handleResize = (gameSize) => this.layout(gameSize.width, gameSize.height);
+    this.cameras.main.setOrigin(0, 0);
+    this.handleResize = (gameSize) => this.applyViewport(gameSize.width, gameSize.height);
     this.scale.on('resize', this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
-    this.layout(this.scale.width, this.scale.height);
+    this.applyViewport(this.scale.width, this.scale.height);
+  }
+
+  // La escena se dibuja con zoom uniforme desde la esquina superior izquierda para que todo
+  // conserve sus proporciones al reescalar la ventana.
+  applyViewport(width, height) {
+    const ui = getUiViewport(width, height);
+    this.cameras.main.setZoom(ui.scale);
+    this.layout(ui.width, ui.height);
   }
 
   layout(width, height) {

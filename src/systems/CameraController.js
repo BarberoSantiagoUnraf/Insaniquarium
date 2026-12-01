@@ -1,4 +1,4 @@
-import { CAMERA_CONTROL, WORLD, getFullViewZoom } from '../config/constants.js';
+import { CAMERA_CONTROL, WORLD, getFullViewZoom, getNormalViewZoom } from '../config/constants.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -34,16 +34,22 @@ export default class CameraController {
 
   configure() {
     const wasTransitioning = this.transition !== null;
-    this.camera.setBounds(0, 0, this.worldWidth, this.worldHeight);
+    // Los límites los aplica este controlador (getScrollBounds) para poder centrar el mundo
+    // cuando el viewport lo supera; el clamp propio de Phaser lo dejaría pegado a una esquina.
+    this.camera.removeBounds?.();
     this.camera.setViewport(0, 0, this.viewportWidth, this.viewportHeight);
     // Un resize conserva el modo de vista y completa de inmediato cualquier transición en curso.
-    this.zoom = this.viewMode === VIEW_MODES.FULL ? this.getFullViewZoom() : 1;
+    this.zoom = this.viewMode === VIEW_MODES.FULL ? this.getFullViewZoom() : this.getNormalZoom();
     this.transition = null;
     this.camera.setZoom(this.zoom);
     this.clampScroll();
     if (wasTransitioning) {
       this.completeTransition();
     }
+  }
+
+  getNormalZoom() {
+    return getNormalViewZoom(this.viewportWidth, this.viewportHeight, this.worldWidth, this.worldHeight);
   }
 
   getFullViewZoom() {
@@ -64,21 +70,24 @@ export default class CameraController {
     return { width: this.viewportWidth, height: this.viewportHeight };
   }
 
-  // Límites de scroll equivalentes a los que aplica Phaser con setBounds para un zoom dado:
-  // el scroll se mide desde el borde del viewport sin zoom, por lo que el centro de la vista
-  // queda siempre en scroll + viewport / 2.
+  // Límites de scroll para un zoom dado. El scroll se mide desde el borde del viewport sin zoom,
+  // por lo que el centro de la vista queda siempre en scroll + viewport / 2. Equivale al clamp de
+  // Phaser salvo cuando el área visible supera al mundo: entonces el mundo se centra.
   getScrollBounds(zoom = this.zoom) {
     const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const displayWidth = this.viewportWidth / safeZoom;
     const displayHeight = this.viewportHeight / safeZoom;
-    const minX = (displayWidth - this.viewportWidth) / 2;
-    const minY = (displayHeight - this.viewportHeight) / 2;
-    return {
-      minX,
-      maxX: Math.max(minX, minX + this.worldWidth - displayWidth),
-      minY,
-      maxY: Math.max(minY, minY + this.worldHeight - displayHeight),
+    const axis = (display, viewport, world) => {
+      if (display >= world) {
+        const centered = (world - viewport) / 2;
+        return { min: centered, max: centered };
+      }
+      const min = (display - viewport) / 2;
+      return { min, max: min + world - display };
     };
+    const x = axis(displayWidth, this.viewportWidth, this.worldWidth);
+    const y = axis(displayHeight, this.viewportHeight, this.worldHeight);
+    return { minX: x.min, maxX: x.max, minY: y.min, maxY: y.max };
   }
 
   getMaxScroll() {
@@ -234,7 +243,7 @@ export default class CameraController {
 
   startTransition(target, pointer) {
     const fromZoom = this.zoom;
-    const toZoom = target === VIEW_MODES.FULL ? this.getFullViewZoom() : 1;
+    const toZoom = target === VIEW_MODES.FULL ? this.getFullViewZoom() : this.getNormalZoom();
     if (toZoom === fromZoom) {
       this.viewMode = target;
       return false;

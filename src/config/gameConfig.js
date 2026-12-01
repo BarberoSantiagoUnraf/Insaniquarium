@@ -12,10 +12,10 @@ export function createGameConfig() {
     parent: 'game-root',
     backgroundColor: '#071622',
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.NO_CENTER,
-      width: 1920,
-      height: 1080,
+      width: '100%',
+      height: '100%',
     },
     render: {
       antialias: true,

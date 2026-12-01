@@ -40,19 +40,39 @@ export const CAMERA_CONTROL = Object.freeze({
   FULL_VIEW_DURATION: 500,
 });
 
-// Zoom con el que la cámara encuadra todo el mundo. Nunca supera 1 (vista normal).
+function isValidSize(...values) {
+  return values.every((value) => Number.isFinite(value) && value > 0);
+}
+
+// Zoom de la vista completa: el mundo cubre todo el viewport sin dejar espacios vacíos.
+// Con una ventana 16:9 se ve el mundo entero; con otra proporción se recorta el sobrante del eje largo.
 export function getFullViewZoom(
   viewportWidth,
   viewportHeight,
   worldWidth = WORLD.WIDTH,
   worldHeight = WORLD.HEIGHT,
 ) {
-  const valid = [viewportWidth, viewportHeight, worldWidth, worldHeight]
-    .every((value) => Number.isFinite(value) && value > 0);
-  if (!valid) {
+  if (!isValidSize(viewportWidth, viewportHeight, worldWidth, worldHeight)) {
     return 1;
   }
-  return Math.min(1, viewportWidth / worldWidth, viewportHeight / worldHeight);
+  return Math.max(viewportWidth / worldWidth, viewportHeight / worldHeight);
+}
+
+// Zoom de la vista normal: todo escala de forma uniforme con la ventana respecto de la resolución
+// de referencia 1920x1080 (zoom 1 en esa resolución) y nunca baja del zoom de la vista completa.
+export function getNormalViewZoom(
+  viewportWidth,
+  viewportHeight,
+  worldWidth = WORLD.WIDTH,
+  worldHeight = WORLD.HEIGHT,
+) {
+  if (!isValidSize(viewportWidth, viewportHeight, worldWidth, worldHeight)) {
+    return 1;
+  }
+  return Math.max(
+    getResolutionScale(viewportWidth, viewportHeight),
+    getFullViewZoom(viewportWidth, viewportHeight, worldWidth, worldHeight),
+  );
 }
 
 export const TEXTURES = Object.freeze({
@@ -151,6 +171,13 @@ export function getResolutionScale(width, height) {
     0.1,
     Math.min(width / REFERENCE_RESOLUTION.WIDTH, height / REFERENCE_RESOLUTION.HEIGHT),
   );
+}
+
+// Espacio de diseño de la interfaz: se escala de forma uniforme con la ventana (la escala es
+// la de la resolución de referencia) y el layout se calcula en unidades virtuales.
+export function getUiViewport(width, height) {
+  const scale = getResolutionScale(width, height);
+  return { scale, width: width / scale, height: height / scale };
 }
 
 export const LIFE_STATES = Object.freeze({
