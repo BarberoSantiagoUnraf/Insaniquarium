@@ -1,6 +1,15 @@
-import { CAMERA_CONTROL, WORLD } from '../config/constants.js';
+import { CAMERA_CONTROL, WORLD, getFullViewZoom } from '../config/constants.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export const VIEW_MODES = Object.freeze({
+  NORMAL: 'normal',
+  FULL: 'full',
+});
+
+export function easeInOutSine(progress) {
+  return -(Math.cos(Math.PI * clamp(progress, 0, 1)) - 1) / 2;
+}
 
 export default class CameraController {
   constructor(camera, options = {}) {
@@ -11,17 +20,34 @@ export default class CameraController {
     this.viewportHeight = Math.max(1, options.viewportHeight ?? camera?.height ?? 1);
     this.followSpeed = options.followSpeed ?? CAMERA_CONTROL.FOLLOW_SPEED;
     this.dragThreshold = options.dragThreshold ?? CAMERA_CONTROL.DRAG_THRESHOLD;
+    this.fullViewDuration = options.fullViewDuration ?? CAMERA_CONTROL.FULL_VIEW_DURATION;
     this.mode = 'static';
     this.fish = null;
     this.drag = null;
+    // viewMode es siempre el modo de destino; transition existe solo mientras se anima el cambio.
+    this.viewMode = VIEW_MODES.NORMAL;
+    this.transition = null;
+    this.followPending = false;
+    this.zoom = 1;
     this.configure();
   }
 
   configure() {
+    const wasTransitioning = this.transition !== null;
     this.camera.setBounds(0, 0, this.worldWidth, this.worldHeight);
     this.camera.setViewport(0, 0, this.viewportWidth, this.viewportHeight);
-    this.camera.setZoom(1);
+    // Un resize conserva el modo de vista y completa de inmediato cualquier transición en curso.
+    this.zoom = this.viewMode === VIEW_MODES.FULL ? this.getFullViewZoom() : 1;
+    this.transition = null;
+    this.camera.setZoom(this.zoom);
     this.clampScroll();
+    if (wasTransitioning) {
+      this.completeTransition();
+    }
+  }
+
+  getFullViewZoom() {
+    return getFullViewZoom(this.viewportWidth, this.viewportHeight, this.worldWidth, this.worldHeight);
   }
 
   resize(width, height) {
@@ -38,18 +64,50 @@ export default class CameraController {
     return { width: this.viewportWidth, height: this.viewportHeight };
   }
 
-  getMaxScroll() {
+  // Límites de scroll equivalentes a los que aplica Phaser con setBounds para un zoom dado:
+  // el scroll se mide desde el borde del viewport sin zoom, por lo que el centro de la vista
+  // queda siempre en scroll + viewport / 2.
+  getScrollBounds(zoom = this.zoom) {
+    const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    const displayWidth = this.viewportWidth / safeZoom;
+    const displayHeight = this.viewportHeight / safeZoom;
+    const minX = (displayWidth - this.viewportWidth) / 2;
+    const minY = (displayHeight - this.viewportHeight) / 2;
     return {
-      x: Math.max(0, this.worldWidth - this.viewportWidth),
-      y: Math.max(0, this.worldHeight - this.viewportHeight),
+      minX,
+      maxX: Math.max(minX, minX + this.worldWidth - displayWidth),
+      minY,
+      maxY: Math.max(minY, minY + this.worldHeight - displayHeight),
     };
   }
 
+  getMaxScroll() {
+    const bounds = this.getScrollBounds();
+    return { x: bounds.maxX, y: bounds.maxY };
+  }
+
   clampScroll() {
-    const maxScroll = this.getMaxScroll();
+    const bounds = this.getScrollBounds();
     this.camera.setScroll(
-      clamp(this.camera.scrollX, 0, maxScroll.x),
-      clamp(this.camera.scrollY, 0, maxScroll.y),
+      clamp(this.camera.scrollX, bounds.minX, bounds.maxX),
+      clamp(this.camera.scrollY, bounds.minY, bounds.maxY),
+    );
+  }
+
+  getCenter() {
+    return {
+      x: this.camera.scrollX + this.viewportWidth / 2,
+      y: this.camera.scrollY + this.viewportHeight / 2,
+    };
+  }
+
+  applyView(zoom, centerX, centerY) {
+    const bounds = this.getScrollBounds(zoom);
+    this.zoom = zoom;
+    this.camera.setZoom(zoom);
+    this.camera.setScroll(
+      clamp(centerX - this.viewportWidth / 2, bounds.minX, bounds.maxX),
+      clamp(centerY - this.viewportHeight / 2, bounds.minY, bounds.maxY),
     );
   }
 
@@ -69,10 +127,10 @@ export default class CameraController {
     if (!fishPosition) {
       return null;
     }
-    const maxScroll = this.getMaxScroll();
+    const bounds = this.getScrollBounds();
     return {
-      x: clamp(fishPosition.x - this.viewportWidth / 2, 0, maxScroll.x),
-      y: clamp(fishPosition.y - this.viewportHeight / 2, 0, maxScroll.y),
+      x: clamp(fishPosition.x - this.viewportWidth / 2, bounds.minX, bounds.maxX),
+      y: clamp(fishPosition.y - this.viewportHeight / 2, bounds.minY, bounds.maxY),
     };
   }
 
@@ -91,8 +149,13 @@ export default class CameraController {
       return false;
     }
     this.fish = fish;
-    this.mode = 'follow';
     this.drag = null;
+    if (this.isFullViewActive()) {
+      // En full view o durante la transición no se sigue al pez: el seguimiento se retoma al volver.
+      this.followPending = true;
+      return true;
+    }
+    this.mode = 'follow';
     return true;
   }
 
@@ -101,10 +164,14 @@ export default class CameraController {
       this.mode = 'static';
     }
     this.fish = null;
+    this.followPending = false;
   }
 
   beginDrag(pointer) {
     if (this.fish || this.mode === 'follow') {
+      return false;
+    }
+    if (this.isFullViewActive()) {
       return false;
     }
     this.drag = {
@@ -150,7 +217,92 @@ export default class CameraController {
     return moved;
   }
 
+  // Rueda del mouse: deltaY > 0 (scroll hacia abajo) pasa a full view; deltaY < 0 vuelve a la vista normal.
+  // La rueda se ignora durante la transición y cuando ya se está en el modo pedido.
+  handleWheel(deltaY, pointer) {
+    if (!Number.isFinite(deltaY) || deltaY === 0 || this.transition) {
+      return false;
+    }
+    if (deltaY > 0 && this.viewMode === VIEW_MODES.NORMAL) {
+      return this.startTransition(VIEW_MODES.FULL, pointer);
+    }
+    if (deltaY < 0 && this.viewMode === VIEW_MODES.FULL) {
+      return this.startTransition(VIEW_MODES.NORMAL, pointer);
+    }
+    return false;
+  }
+
+  startTransition(target, pointer) {
+    const fromZoom = this.zoom;
+    const toZoom = target === VIEW_MODES.FULL ? this.getFullViewZoom() : 1;
+    if (toZoom === fromZoom) {
+      this.viewMode = target;
+      return false;
+    }
+
+    // El punto del mundo bajo el cursor se mantiene bajo el cursor durante el zoom
+    // (salvo donde los límites del mundo lo impidan).
+    const screenX = Number.isFinite(pointer?.x) ? clamp(pointer.x, 0, this.viewportWidth) : this.viewportWidth / 2;
+    const screenY = Number.isFinite(pointer?.y) ? clamp(pointer.y, 0, this.viewportHeight) : this.viewportHeight / 2;
+    const center = this.getCenter();
+    const anchor = {
+      x: center.x + (screenX - this.viewportWidth / 2) / fromZoom,
+      y: center.y + (screenY - this.viewportHeight / 2) / fromZoom,
+    };
+
+    if (this.mode === 'follow') {
+      this.followPending = true;
+    }
+    if (this.mode === 'follow' || this.mode === 'drag' || this.mode === 'drag-pending') {
+      this.mode = 'static';
+    }
+    this.drag = null;
+    this.viewMode = target;
+    this.transition = {
+      target,
+      fromZoom,
+      toZoom,
+      elapsed: 0,
+      duration: this.fullViewDuration,
+      anchor,
+      screen: { x: screenX, y: screenY },
+    };
+    return true;
+  }
+
+  updateTransition(delta) {
+    const transition = this.transition;
+    transition.elapsed += Math.max(0, delta);
+    const progress = transition.duration > 0 ? Math.min(1, transition.elapsed / transition.duration) : 1;
+    const eased = easeInOutSine(progress);
+    // Interpolación exponencial del zoom: la velocidad percibida del acercamiento es uniforme.
+    const zoom = progress >= 1
+      ? transition.toZoom
+      : transition.fromZoom * (transition.toZoom / transition.fromZoom) ** eased;
+    const centerX = transition.anchor.x - (transition.screen.x - this.viewportWidth / 2) / zoom;
+    const centerY = transition.anchor.y - (transition.screen.y - this.viewportHeight / 2) / zoom;
+    this.applyView(zoom, centerX, centerY);
+    if (progress >= 1) {
+      this.completeTransition();
+    }
+    return true;
+  }
+
+  completeTransition() {
+    this.transition = null;
+    if (this.viewMode !== VIEW_MODES.NORMAL) {
+      return;
+    }
+    if (this.followPending && this.fish) {
+      this.mode = 'follow';
+    }
+    this.followPending = false;
+  }
+
   update(delta) {
+    if (this.transition) {
+      return this.updateTransition(delta);
+    }
     if (this.mode !== 'follow') {
       return false;
     }
@@ -183,6 +335,22 @@ export default class CameraController {
 
   getMode() {
     return this.mode;
+  }
+
+  getViewMode() {
+    return this.viewMode;
+  }
+
+  getZoom() {
+    return this.zoom;
+  }
+
+  isTransitioning() {
+    return this.transition !== null;
+  }
+
+  isFullViewActive() {
+    return this.viewMode === VIEW_MODES.FULL || this.transition !== null;
   }
 
   isDragging() {

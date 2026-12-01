@@ -3558,3 +3558,17 @@ Realización de las modificaciones surgidas de la revisión y las pruebas de la 
 - [x] Dar por completada y cerrada la etapa 28.
 
 No realizar commit.
+
+## etapa 29 - nueva función de la cámara
+
+- [x] Agregar la vista completa (`full view`) a `CameraController`: la cámara alterna entre vista normal (zoom 1) y vista completa (zoom que encuadra todo el mundo `3840x2160`, `0.5` con el viewport de referencia) con la rueda del mouse.
+- [x] Rueda hacia abajo en vista normal inicia la transición a `full view`; rueda hacia arriba en `full view` vuelve a vista normal con la misma transición en sentido inverso. La rueda en el sentido contrario al disponible no hace nada.
+- [x] Transición no instantánea de `500 ms` con `easeInOutSine` y zoom exponencial, configurable en `CAMERA_CONTROL.FULL_VIEW_DURATION`; la rueda se ignora mientras corre la transición o mientras el popup de desbloqueo está abierto.
+- [x] Al entrar y al salir de `full view` el zoom se ancla en el cursor: el punto del mundo bajo el cursor se mantiene bajo el cursor (con el clamp de límites de mundo).
+- [x] En `full view` todo funciona como en vista normal (colocar alimento y peces, seleccionar peces, recoger monedas); el arrastre de cámara no hace nada. El seguimiento del pez seleccionado queda suspendido en `full view` y se retoma al volver a vista normal.
+- [x] Mantener el HUD intacto (funciones, tamaños y posiciones): se agrega una segunda cámara de UI con zoom 1 que dibuja HUD, inspector y popup; la cámara principal ignora los objetos de UI y la de UI ignora los del mundo. No se modificaron `GameHud`, `UiButton`, `UnlockOverlay` ni `UnlockPopup`.
+- [x] Compensar por zoom la zona interactiva de la arena (`syncArenaZone()`) para que los clics sigan cubriendo toda el área visible.
+- [x] Verificar en Chromium headless sobre el build 36/36 (HUD idéntico en vista normal, a mitad de transición y en `full view`; dirección de la rueda; curva de la transición; anclaje al cursor; alimento, peces y monedas en `full view`; pausa a mitad de transición; ciclos menú-jugar sin fugas; redimensionado; consola sin errores), lógica de cámara por script Node 49/49 y `npm run build` correcto.
+- [x] Actualizar `ARCHITECTURE.md`, `CURRENT_STATE.md` y `CHANGELOG.md`.
+
+No realizar commit.

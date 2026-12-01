@@ -24,7 +24,7 @@
 - `src/systems/CoinPool.js`: reutilización de instancias de moneda por tipo.
 - `src/systems/CoinDropSystem.js`: temporizadores individuales de soltado y emisión según especie/etapa.
 - `src/systems/MovementController.js`: movimiento habitual, rumbo, velocidad, bordes y evitación simple de obstáculos.
-- `src/systems/CameraController.js`: límites, drag, seguimiento gradual y clamping de la cámara.
+- `src/systems/CameraController.js`: límites, drag, seguimiento gradual, clamping, vista completa (`full view`) y su transición animada con zoom anclado al cursor.
 - `src/systems/GrowthSystem.js`: registro centralizado del peso ingerido, evolución por etapas y actualización del requisito persistente de crecimiento.
 - `src/services/saveService.js`: punto de extensión para guardado.
 - `src/config/gameConfig.js`: resolución de la ventana y modo de escalado de Phaser.
@@ -72,13 +72,13 @@
 - `COIN_TYPES` centraliza los cuatro valores (`0.05`, `0.10`, `0.25` y `0.50`), colores y texturas; agregar un tipo nuevo es una sola entrada del catálogo.
 - Las monedas aparecen en la posición actual del pez, caen lentamente, descansan 4 segundos en el fondo y desaparecen sin acreditar si no se recolectan.
 - Las monedas son interactivas y detienen la propagación del clic, por lo que no inician drag de cámara ni placing de herramientas.
-- La recolección se interpola en coordenadas de pantalla hasta el contador del HUD, apoyándose en el zoom fijo 1 de la cámara; el valor se acredita únicamente al llegar.
+- La recolección se interpola en coordenadas de pantalla hasta el contador del HUD, usando el zoom actual de la cámara principal (`getZoom()`), válido tanto en vista normal como en `full view`; el valor se acredita únicamente al llegar.
 - `CoinPool` reutiliza instancias por tipo de moneda: al finalizar la recolección o expirar en el fondo la forma se apaga y vuelve al pool; las formas se destruyen solo en `cleanup()`.
 - Los temporizadores de monedas viven en `transient.coinDrop`; las larvas no los usan y `GrowthSystem` notifica cada cambio de etapa mediante `onGrowthStageChange` para volver a sortear entre 20 y 60 segundos.
 - Las texturas provisionales de monedas se generan en `BootScene` recorriendo `COIN_TYPES`; el sprite definitivo queda pendiente.
 - El guardado no persiste datos todavía: `saveGame` devuelve un resultado sin guardar hasta configurar un handler.
 - El escalado usa `Phaser.Scale.RESIZE` con `window.innerWidth` y `window.innerHeight`; el mundo de simulación sigue siendo `3840x2160`.
-- La cámara usa el viewport real de la escena, límites de mundo y zoom fijo 1; el scroll se recalcula y se limita en cada resize.
+- La cámara usa el viewport real de la escena, límites de mundo y zoom variable (1 en vista normal, `getFullViewZoom()` en `full view`); el scroll se recalcula y se limita en cada resize.
 - `GameScene`, `MenuScene` y `PauseScene` convierten el evento `resize` de Phaser en anchos y altos numéricos antes de llamar a `layout()`.
 - `CameraController.resize()` actualiza viewport, límites y objetivo de seguimiento sin mover la cámara de forma brusca; los layouts usan el ancho y alto reales.
 - La cámara arranca centrada en el pez inicial, que se crea en el centro del mundo; el HUD queda superpuesto y fijo, por lo que los peces pueden pasar detrás de él.
@@ -86,6 +86,9 @@
 - El drag de cámara requiere ausencia de herramienta y de pez seleccionado, usa un umbral de `6 px` para distinguir clic de arrastre y finaliza al soltar o salir del canvas.
 - HUD e inspector usan `scrollFactor(0)`; la zona interactiva del agua también es fija al viewport y los clics de herramientas se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
 - Todo objeto interactivo dentro de un contenedor con `scrollFactor(0)` debe fijar también su propio `setScrollFactor(0)`: Phaser usa el scroll factor del hijo al hacer hit-test, así que con la cámara desplazada el área clickeable quedaría desplazada respecto de lo que se ve. Los botones del HUD, el popup de desbloqueo y el fondo de `UnlockOverlay` lo aplican.
+- La rueda del mouse alterna vista normal y `full view` desde `CameraController.handleWheel()`. La transición interpola zoom (exponencial, `easeInOutSine`) y centro con el punto del mundo bajo el cursor como ancla; el centro se limita con `getScrollBounds()`, equivalente al clamp de Phaser, lo que hace simétricas la entrada y la salida. Durante la transición la rueda se ignora y el seguimiento se aplaza (`followPending`) hasta completarla.
+- El zoom de la cámara principal afecta también a los objetos con `scrollFactor(0)`, por lo que `GameScene` usa una segunda cámara (`uiCamera`, zoom 1, tamaño del viewport) para HUD, inspector y popup. La cámara principal ignora los objetos de UI y la de UI ignora los del mundo; el enrutado se hace en el evento `addedtoscene` según el indicador `uiBuildDepth` que activa `createUi()`. Todo objeto de UI nuevo debe crearse dentro de `createUi()`; si no, se dibujaría en la cámara principal y se vería escalado.
+- La zona interactiva de la arena se mantiene en la cámara principal (con `scrollFactor(0)` y profundidad 0, por debajo de los peces para no bloquear su selección) y `syncArenaZone()` compensa posición y tamaño por zoom para que siga cubriendo el área visible en pantalla.
 - Elegir una herramienta limpia la selección de pez; seleccionar un pez detiene la propagación del clic para no iniciar un arrastre.
 - El fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera y aplica `tileScale = displayScale` para seguir la misma escala visual que peces, alimento y monedas; la comida cae hasta el fondo del mundo.
 - `WORLD.TOP_RESTRICTED_RATIO` deriva los `486 px` restringidos desde una altura de fondo de `2160 px` (`22.5%`). `getFishArenaBounds()` devuelve la zona nadable con `y = WORLD.HEIGHT * TOP_RESTRICTED_RATIO` y `height = WORLD.HEIGHT - y`, por lo que la franja conserva su proporción si cambia el world o el tamaño de la ventana.

@@ -37,7 +37,23 @@ export function scaleFont(size) {
 export const CAMERA_CONTROL = Object.freeze({
   FOLLOW_SPEED: 600,
   DRAG_THRESHOLD: 6,
+  FULL_VIEW_DURATION: 500,
 });
+
+// Zoom con el que la cámara encuadra todo el mundo. Nunca supera 1 (vista normal).
+export function getFullViewZoom(
+  viewportWidth,
+  viewportHeight,
+  worldWidth = WORLD.WIDTH,
+  worldHeight = WORLD.HEIGHT,
+) {
+  const valid = [viewportWidth, viewportHeight, worldWidth, worldHeight]
+    .every((value) => Number.isFinite(value) && value > 0);
+  if (!valid) {
+    return 1;
+  }
+  return Math.min(1, viewportWidth / worldWidth, viewportHeight / worldHeight);
+}
 
 export const TEXTURES = Object.freeze({
   BACKGROUND: 'background',

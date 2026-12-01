@@ -23,6 +23,9 @@
 - El jugador puede arrastrar la cámara manteniendo el clic sobre el agua cuando no hay herramienta ni pez seleccionado; un clic sin movimiento no desplaza la cámara.
 - Al seleccionar un pez, la cámara sigue al pez a velocidad constante de `600 px/s`; seleccionar otro pez redirige el objetivo, y deseleccionar, matar o devorar al pez detiene el seguimiento sin mover la cámara de forma brusca.
 - En los bordes del mapa la cámara respeta sus límites, permitiendo que el pez seleccionado quede descentrado en la pantalla.
+- La rueda del mouse alterna entre vista normal (zoom 1) y `full view` (todo el mundo `3840x2160`, zoom `0.5` con el viewport de referencia): hacia abajo entra y hacia arriba vuelve, con una transición de `500 ms` (`CAMERA_CONTROL.FULL_VIEW_DURATION`) con ease in/out y zoom hacia el cursor. La rueda se ignora durante la transición y con el popup de desbloqueo abierto.
+- En `full view` colocar alimento y peces, seleccionar peces y recoger monedas funcionan igual; el arrastre de cámara no actúa y el seguimiento del pez seleccionado queda suspendido hasta volver a vista normal.
+- El HUD, el inspector y el popup se dibujan con una cámara de UI de zoom 1, por lo que sus tamaños y posiciones no cambian en ninguna vista (botones de 120x120 en vista normal, a mitad de transición y en `full view`).
 - Elegir una herramienta limpia la selección de pez y detiene el seguimiento; los clics con herramienta se convierten a coordenadas de mundo con `camera.getWorldPoint()`.
 - HUD, inspector y zona interactiva del agua son fijos al viewport; el fondo es un `TileSprite` del mundo que se agranda al viewport si la ventana lo supera, aplica `tileScale = displayScale` y la comida cae hasta el fondo del mundo.
 - Los peces están restringidos a la zona nadable inferior: los `486 px` superiores del fondo (`22.5%` de `2160 px`) no son accesibles y la franja se deriva como proporción del world, por lo que conserva su relación al reescalar o cambiar la ventana.
@@ -139,8 +142,4 @@ ull.
 - Incorporar obstáculos/decoraciones reales con hitboxes en el área de juego.
 - Ajustar valores provisionales de movimiento/visión tras pruebas visuales.
 - Ajustar visualmente los parámetros provisionales del cardumen.
-
-
-
-
-
+- Verificación de la etapa 29 en Chromium headless sobre el build: 36/36 comprobaciones (HUD idéntico en las tres situaciones, dirección y curva de la transición, anclaje al cursor, alimento, peces y monedas en `full view`, pausa a mitad de transición, ciclos menú-jugar sin fugas, redimensionado y consola sin errores); lógica de cámara por script Node 49/49 y `npm run build` correcto.

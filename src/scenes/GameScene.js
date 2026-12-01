@@ -43,6 +43,7 @@ export default class GameScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor('#0e6f9e');
+    this.setupUiCamera();
     this.displayScale = getResolutionScale(this.scale.width, this.scale.height);
     this.cameraController = new CameraController(this.cameras.main, {
       viewportWidth: this.scale.width,
@@ -60,7 +61,7 @@ export default class GameScene extends Phaser.Scene {
     this.hungerSystem = new HungerSystem();
     this.wallet = new Wallet(ECONOMY.INITIAL_BALANCE);
     this.unlockSystem = new UnlockSystem(SHOP_UNLOCKS);
-    this.unlockPopup = new UnlockPopup(this);
+    this.unlockPopup = this.createUi(() => new UnlockPopup(this));
     this.coinSystem = new CoinSystem(this, {
       onCollected: (value) => this.wallet.deposit(value),
       displayScale: this.displayScale,
@@ -112,14 +113,14 @@ export default class GameScene extends Phaser.Scene {
     this.initialFish = this.createInitialFish();
     this.fish = this.initialFish.references.shape;
 
-    this.hud = new GameHud(this, {
+    this.hud = this.createUi(() => new GameHud(this, {
       onSelectTool: (tool) => this.selectTool(tool),
       onPause: () => this.openPauseMenu(),
       onTryUnlock: (tool) => this.tryUnlockTool(tool),
-    });
+    }));
     this.unsubscribeWallet = this.wallet.subscribe((balance) => this.hud.setBalance(balance));
     this.hud.refreshUnlocks(this.unlockSystem);
-    this.fishInspector = new FishInspectorPanel(this);
+    this.fishInspector = this.createUi(() => new FishInspectorPanel(this));
 
     this.arenaZone = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setInteractive().setScrollFactor(0);
     this.arenaZone.on('pointerdown', (pointer) => this.handleArenaPointerDown(pointer));
@@ -131,6 +132,12 @@ export default class GameScene extends Phaser.Scene {
     this.input.on('pointerupoutside', this.handleCameraPointerUp);
     this.input.on('gameout', this.handleCameraPointerUp);
 
+    this.handleWheel = (pointer, _over, _deltaX, deltaY) => {
+      if (this.unlockPopup?.visible) return;
+      this.cameraController.handleWheel(deltaY, pointer);
+    };
+    this.input.on('wheel', this.handleWheel);
+
     this.handleResize = (gameSize) => this.layout(gameSize.width, gameSize.height);
     this.scale.on('resize', this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -138,11 +145,55 @@ export default class GameScene extends Phaser.Scene {
     this.cameraController.snapToFish(this.initialFish);
   }
 
+  // La cámara principal aplica el zoom de la vista (normal / full view). Lo que debe conservar
+  // tamaño y posición en pantalla (HUD, inspector, popup) se dibuja solo en una cámara de UI sin zoom;
+  // todo lo demás (fondo, peces, alimento, monedas) se dibuja solo en la cámara principal.
+  setupUiCamera() {
+    this.uiBuildDepth = 0;
+    this.uiCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
+    this.uiCamera.setName('ui');
+    this.handleObjectAdded = (object) => {
+      if (this.uiBuildDepth > 0) {
+        this.cameras.main.ignore(object);
+      } else {
+        this.uiCamera.ignore(object);
+      }
+    };
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, this.handleObjectAdded);
+  }
+
+  createUi(factory) {
+    this.uiBuildDepth += 1;
+    try {
+      return factory();
+    } finally {
+      this.uiBuildDepth -= 1;
+    }
+  }
+
+  // La zona interactiva del agua es fija al viewport (scrollFactor 0) pero la cámara principal le aplica
+  // el zoom: se compensa su posición y tamaño para que siempre cubra el área del agua en pantalla.
+  syncArenaZone(force = false) {
+    const rect = this.arenaScreenRect;
+    if (!rect || !this.arenaZone) return;
+    const camera = this.cameras.main;
+    const zoom = camera.zoom > 0 ? camera.zoom : 1;
+    if (!force && zoom === this.arenaZoneZoom) return;
+    this.arenaZoneZoom = zoom;
+    const centerX = camera.width / 2;
+    const centerY = camera.height / 2;
+    this.arenaZone
+      .setPosition(centerX + (0 - centerX) / zoom, centerY + (rect.y - centerY) / zoom)
+      .setSize(rect.width / zoom, rect.height / zoom)
+      .setScrollFactor(0);
+  }
+
   layout(width = this.scale.width, height = this.scale.height) {
     const viewWidth = Math.max(1, Math.round(width));
     const viewHeight = Math.max(1, Math.round(height));
     this.displayScale = getResolutionScale(viewWidth, viewHeight);
     this.cameraController?.resize(viewWidth, viewHeight);
+    this.uiCamera?.setSize(viewWidth, viewHeight);
 
     const hudHeight = Math.round(viewHeight * HUD_HEIGHT_RATIO);
     const arenaHeight = Math.max(1, viewHeight - hudHeight);
@@ -152,7 +203,8 @@ export default class GameScene extends Phaser.Scene {
       .setPosition(0, 0)
       .setSize(Math.max(WORLD.WIDTH, viewWidth), Math.max(WORLD.HEIGHT, viewHeight))
       .setTileScale(this.displayScale);
-    this.arenaZone.setPosition(0, hudHeight).setSize(viewWidth, arenaHeight).setScrollFactor(0);
+    this.arenaScreenRect = { y: hudHeight, width: viewWidth, height: arenaHeight };
+    this.syncArenaZone(true);
 
     this.entities.fishes.forEach((fish) => {
       const shape = fish.references.shape;
@@ -199,6 +251,7 @@ export default class GameScene extends Phaser.Scene {
     this.pruneDestroyedFishReferences();
     this.syncSelectedFish();
     this.cameraController.update(delta);
+    this.syncArenaZone();
     this.coinDropSystem.update(delta, this.entities.fishes);
     this.coinSystem.update(delta, this.cameras.main, this.hud.getBalancePosition());
 
@@ -532,6 +585,8 @@ export default class GameScene extends Phaser.Scene {
     this.input.off('pointerup', this.handleCameraPointerUp);
     this.input.off('pointerupoutside', this.handleCameraPointerUp);
     this.input.off('gameout', this.handleCameraPointerUp);
+    this.input.off('wheel', this.handleWheel);
+    this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, this.handleObjectAdded);
     this.unsubscribeWallet?.();
     this.clearFoods();
     this.coinSystem?.destroy();

@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 2026-12-01 - Etapa 29: vista completa de la cámara con la rueda del mouse
+- `CameraController` alterna entre vista normal (zoom 1) y `full view` (zoom `getFullViewZoom()`, que encuadra todo el mundo `3840x2160`; `0.5` con 1920x1080). Rueda hacia abajo entra a `full view` y hacia arriba vuelve a vista normal, con transición de `CAMERA_CONTROL.FULL_VIEW_DURATION` (`500 ms`), `easeInOutSine` y zoom exponencial; la rueda se ignora durante la transición y con el popup de desbloqueo abierto.
+- El zoom se ancla en el cursor tanto al entrar como al salir; el centro se limita con los mismos límites que usa Phaser, por lo que en `full view` la cámara queda en el centro del mundo.
+- En `full view` el arrastre de cámara no actúa y el seguimiento del pez seleccionado se suspende; se retoma al completar la vuelta a vista normal. Colocar alimento y peces, seleccionar peces y recoger monedas funcionan igual.
+- `GameScene` agrega una cámara de UI con zoom 1 para HUD, inspector y popup (la principal los ignora; la de UI ignora los objetos del mundo, incluidos los creados dinámicamente mediante `addedtoscene`). El HUD conserva funciones, tamaños y posiciones; `GameHud`, `UiButton`, `UnlockOverlay` y `UnlockPopup` no se modificaron en esta etapa.
+- La zona interactiva de la arena se compensa por zoom en `syncArenaZone()` para cubrir siempre el área visible.
+- Verificación en Chromium headless sobre el build: 36/36 (HUD idéntico en vista normal, a mitad de transición y en `full view`; botones de 120x120; clics, alimento, peces y monedas en `full view`; pausa a mitad de transición; ciclos menú-jugar sin cámaras ni listeners acumulados; redimensionado; consola limpia), lógica de cámara por script Node 49/49 y `npm run build` OK. Sin commit ni push.
+
 ## 2026-12-01 - Anexo de la etapa 28: correcciones de cierre (peces trabados en EVADE/SURRENDER y overlay de desbloqueo)
 - `FishAIController.forgetFish()` ya no deja a un pez en `EVADE` o `SURRENDER` con su bandera de actividad apagada cuando desaparece su depredador: si la amenaza era el pez eliminado, reutiliza `endEvasion()` (que resuelve el estado siguiente: caza, `SEEK_FOOD` o `ROAM`) o `clearSurrender()` seguido de `ROAM`. Antes el pez seguía en `updateEvade()` indefinidamente o quedaba congelado en `updateSurrender()`, porque ambos estados están protegidos y el temporizador de rendición ya no avanzaba.
 - `UnlockOverlay`: el rectángulo interactivo usa `setScrollFactor(0)`. Phaser aplica el scroll factor del propio hijo al hacer hit-test, por lo que con la cámara desplazada (posición inicial `960,540`) los clics sobre los candados no llegaban y no se podía pagar el desbloqueo.
